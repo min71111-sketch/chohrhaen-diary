@@ -2227,6 +2227,13 @@
       });
     }
 
+    var bgPickBtn = byId('bg-pick-btn');
+    if (bgPickBtn) {
+      bgPickBtn.addEventListener('click', function () {
+        var inp = byId('bg-input');
+        if (inp) inp.click();
+      });
+    }
     var bgInput = byId('bg-input');
     if (bgInput) {
       bgInput.addEventListener('change', function (e) {
