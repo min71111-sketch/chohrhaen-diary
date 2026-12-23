@@ -885,7 +885,7 @@ private fun EventEditorDialog(
         parseDateOrNull(initial?.date ?: defaultDate.toString()) ?: defaultDate
     }
     val initialEnd = remember(initial, initialStart) {
-        val fromTag = parseDateOrNull(initial?.endDateOrStart()) ?: initialStart
+        val fromTag = initial?.let { parseDateOrNull(it.endDateOrStart()) } ?: initialStart
         if (fromTag.isBefore(initialStart)) initialStart else fromTag
     }
     var title by remember { mutableStateOf(initial?.title ?: "") }

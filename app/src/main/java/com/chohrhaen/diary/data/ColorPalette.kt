@@ -117,7 +117,7 @@ object ColorPalette {
         }
         if (value.contains("|")) {
             val pieces = value.split("|")
-            val tag = pieces.getOrNull(0)?.trim().let { if (it in TAG_DEFAULT_KEY) it else DEFAULT_TAG }
+            val tag = pieces.getOrNull(0)?.trim().takeIf { it in TAG_DEFAULT_KEY } ?: DEFAULT_TAG
             val hex = normalizeHex(pieces.getOrNull(1)) ?: defaultHexForTag(tag)
             val endDate = normalizeIsoDate(pieces.getOrNull(2))
             return ParsedColorTag(tag, hex, colorByHex(hex).key, endDate)
