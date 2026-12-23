@@ -1,6 +1,8 @@
 package com.chohrhaen.diary.ui
 
 import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Build
@@ -13,6 +15,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -64,6 +68,7 @@ import androidx.core.content.ContextCompat
 import com.chohrhaen.diary.data.AUTHOR_NAMES
 import com.chohrhaen.diary.data.COLOR_TAGS
 import com.chohrhaen.diary.data.ColorPalette
+import com.chohrhaen.diary.data.DayOccurrence
 import com.chohrhaen.diary.data.DDAY_EMOJIS
 import com.chohrhaen.diary.data.DDAY_MODE_SINCE
 import com.chohrhaen.diary.data.DDAY_MODE_UNTIL
@@ -74,9 +79,14 @@ import com.chohrhaen.diary.data.KoreanHolidays
 import com.chohrhaen.diary.data.MemoNote
 import com.chohrhaen.diary.data.ReminderStore
 import com.chohrhaen.diary.data.SettingsStore
+import com.chohrhaen.diary.data.SpanPosition
 import com.chohrhaen.diary.data.ddayBadge
+import com.chohrhaen.diary.data.endDateOrStart
+import com.chohrhaen.diary.data.expandEventsByDate
 import com.chohrhaen.diary.data.isDday
+import com.chohrhaen.diary.data.multiDaySummaryBadge
 import com.chohrhaen.diary.data.newDdayId
+import com.chohrhaen.diary.data.rangeBadge
 import com.chohrhaen.diary.data.normalizeDdayMode
 import com.chohrhaen.diary.data.parseDdayDate
 import com.chohrhaen.diary.data.toDdayOrNull
@@ -93,6 +103,7 @@ import com.chohrhaen.diary.ui.theme.TextDark
 import com.chohrhaen.diary.ui.theme.TextLight
 import com.chohrhaen.diary.ui.theme.TextSoft
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -154,12 +165,11 @@ fun CalendarScreen(
         }
     }
 
-    val eventsByDate = remember(data.events) {
-        data.events.filter { !it.deleted }.groupBy { it.date }
-    }
-    val selectedEvents = eventsByDate[selectedDate.toString()].orEmpty().sortedBy { it.time }
+    // v1.5.0: multi-day events are expanded onto every day from start through end.
+    val eventsByDate = remember(data.events) { expandEventsByDate(data.events) }
+    val selectedOccurrences = eventsByDate[selectedDate.toString()].orEmpty()
     val upcoming = remember(data.events, today) {
-        data.events.filter { !it.deleted && it.date >= today.toString() }
+        data.events.filter { !it.deleted && it.endDateOrStart() >= today.toString() }
             .sortedWith(compareBy({ it.date }, { it.time }))
             .take(5)
     }
@@ -302,9 +312,11 @@ fun CalendarScreen(
                     val eventDate = parseDateOrNull(event.date)
                     if (eventDate != null) {
                         val dDay = ChronoUnit.DAYS.between(today, eventDate)
-                        val dLabel = when (dDay) {
-                            0L -> "D-DAY"
-                            1L -> "D-1"
+                        val ongoing = event.date < today.toString() && event.endDateOrStart() >= today.toString()
+                        val dLabel = when {
+                            ongoing -> "진행 중"
+                            dDay == 0L -> "D-DAY"
+                            dDay == 1L -> "D-1"
                             else -> "D-$dDay"
                         }
                         Row(
@@ -333,6 +345,17 @@ fun CalendarScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val chipRange = event.rangeBadge()
+                            if (chipRange != null) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = chipRange,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tagColor(event.colorTag),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -428,7 +451,7 @@ fun CalendarScreen(
                                         isToday = date == today,
                                         isSelected = date == selectedDate,
                                         dimmed = dimmed,
-                                        events = eventsByDate[date.toString()].orEmpty(),
+                                        occurrences = eventsByDate[date.toString()].orEmpty(),
                                         holidayName = KoreanHolidays.nameFor(date.toString()),
                                         onClick = {
                                             selectedDate = date
@@ -481,12 +504,14 @@ fun CalendarScreen(
             }
         }
 
-        if (selectedEvents.isEmpty()) {
+        if (selectedOccurrences.isEmpty()) {
             EmptyCard(message = "이 날은 아직 일정이 없어요.\n소소한 약속도 좋아요 ♡")
         } else {
-            selectedEvents.forEach { event ->
+            selectedOccurrences.forEach { occurrence ->
+                val event = occurrence.event
                 EventCard(
                     event = event,
+                    rangeText = event.rangeBadge(),
                     reminderLabel = reminderStore.get(event.id)?.let { ReminderStore.labelFor(it) },
                     onEdit = {
                         editingEvent = event
@@ -569,7 +594,7 @@ private fun DayCell(
     isToday: Boolean,
     isSelected: Boolean,
     dimmed: Boolean,
-    events: List<DiaryEvent>,
+    occurrences: List<DayOccurrence>,
     holidayName: String?,
     onClick: () -> Unit
 ) {
@@ -587,7 +612,7 @@ private fun DayCell(
             .clip(RoundedCornerShape(12.dp))
             .background(if (isSelected && !isToday) PinkSoft.copy(alpha = 0.5f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 1.dp),
+            .padding(horizontal = 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -621,17 +646,17 @@ private fun DayCell(
             )
         }
 
-        val sorted = remember(events) { events.sortedBy { it.time } }
-        if (sorted.isNotEmpty()) {
+        // v1.5.0: multi-day events show a continuous connected bar across every covered day
+        if (occurrences.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                EventPill(event = sorted[0], muted = dimmed)
-                if (sorted.size == 2) {
-                    EventPill(event = sorted[1], muted = dimmed)
-                } else if (sorted.size > 2) {
-                    MorePill(count = sorted.size - 1)
+                EventPill(occurrence = occurrences[0], muted = dimmed)
+                if (occurrences.size == 2) {
+                    EventPill(occurrence = occurrences[1], muted = dimmed)
+                } else if (occurrences.size > 2) {
+                    MorePill(count = occurrences.size - 1)
                 }
             }
         }
@@ -639,15 +664,25 @@ private fun DayCell(
 }
 
 @Composable
-private fun EventPill(event: DiaryEvent, muted: Boolean = false) {
+private fun EventPill(occurrence: DayOccurrence, muted: Boolean = false) {
+    val event = occurrence.event
     val bg = pillColor(event.colorTag)
     val textColor = pillTextColor(event.colorTag)
+    // Continuous bar: rounded left on start day, flat middle edges, rounded right on end day
+    val shape = when (occurrence.position) {
+        SpanPosition.SINGLE -> RoundedCornerShape(4.dp)
+        SpanPosition.START -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
+        SpanPosition.MIDDLE -> RoundedCornerShape(0.dp)
+        SpanPosition.END -> RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+    }
+    val inset = if (occurrence.position == SpanPosition.SINGLE) Modifier.padding(horizontal = 1.dp) else Modifier
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+            .then(inset)
+            .clip(shape)
             .background(if (muted) bg.copy(alpha = 0.62f) else bg)
-            .padding(horizontal = 3.dp, vertical = 1.5.dp)
+            .padding(horizontal = 1.dp, vertical = 1.5.dp)
     ) {
         Text(
             text = event.title,
@@ -656,7 +691,8 @@ private fun EventPill(event: DiaryEvent, muted: Boolean = false) {
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            lineHeight = 11.sp
+            lineHeight = 11.sp,
+            letterSpacing = (-0.2).sp
         )
     }
 }
@@ -682,7 +718,13 @@ private fun MorePill(count: Int) {
 }
 
 @Composable
-private fun EventCard(event: DiaryEvent, reminderLabel: String? = null, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun EventCard(
+    event: DiaryEvent,
+    rangeText: String? = null,
+    reminderLabel: String? = null,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         shape = RoundedCornerShape(18.dp),
@@ -724,13 +766,36 @@ private fun EventCard(event: DiaryEvent, reminderLabel: String? = null, onEdit: 
                     }
                     AuthorBadge(author = event.author)
                 }
-                Text(
-                    text = event.title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = TextDark,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = event.title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = TextDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // v1.5.0: multi-day badge next to the title — e.g. "1/21 ~ 1/24 (4일)"
+                    if (!rangeText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(tagBgColor(event.colorTag))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "🗓 $rangeText",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tagColor(event.colorTag),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
                 if (event.memo.isNotBlank()) {
                     Text(
                         text = event.memo,
@@ -757,6 +822,55 @@ private fun EventCard(event: DiaryEvent, reminderLabel: String? = null, onEdit: 
 }
 
 @Composable
+private fun PickerField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    placeholderColor: Boolean = false,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .border(1.dp, Color(0xFFD9C8CE), RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(text = label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextSoft)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (placeholderColor) TextSoft else TextDark,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun datePickerLabel(date: LocalDate): String {
+    val weekdays = listOf("일", "월", "화", "수", "목", "금", "토")
+    return "%d.%02d.%02d (%s)".format(
+        date.year, date.monthValue, date.dayOfMonth, weekdays[date.dayOfWeek.value % 7]
+    )
+}
+
+private fun parseTimeOrNull(text: String?): LocalTime? {
+    val value = text?.trim().orEmpty()
+    if (value.isEmpty()) return null
+    val match = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$").find(value) ?: return null
+    val hour = match.groupValues[1].toIntOrNull() ?: return null
+    val minute = match.groupValues[2].toIntOrNull() ?: return null
+    return try {
+        LocalTime.of(hour, minute)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun EventEditorDialog(
     initial: DiaryEvent?,
     defaultDate: LocalDate,
@@ -765,9 +879,18 @@ private fun EventEditorDialog(
     onDismiss: () -> Unit,
     onSave: (DiaryEvent, Int) -> Unit
 ) {
+    val context = LocalContext.current
     val initialParsed = remember(initial) { ColorPalette.parseColorTag(initial?.colorTag) }
+    val initialStart = remember(initial, defaultDate) {
+        parseDateOrNull(initial?.date ?: defaultDate.toString()) ?: defaultDate
+    }
+    val initialEnd = remember(initial, initialStart) {
+        val fromTag = parseDateOrNull(initial?.endDateOrStart()) ?: initialStart
+        if (fromTag.isBefore(initialStart)) initialStart else fromTag
+    }
     var title by remember { mutableStateOf(initial?.title ?: "") }
-    var dateText by remember { mutableStateOf(initial?.date ?: defaultDate.toString()) }
+    var startDate by remember { mutableStateOf(initialStart) }
+    var endDate by remember { mutableStateOf(initialEnd) }
     var timeText by remember { mutableStateOf(initial?.time ?: "") }
     var selectedTag by remember { mutableStateOf(if (initial == null) COLOR_TAGS.first() else initialParsed.tag) }
     var selectedHex by remember {
@@ -779,28 +902,31 @@ private fun EventEditorDialog(
     var reminderOffset by remember { mutableStateOf(initialReminder ?: ReminderStore.OFFSET_NONE) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    // v1.5.0: 시작일을 종료일보다 뒤로 옮기면 종료일이 자동으로 따라옵니다.
+    fun applyStartDate(picked: LocalDate) {
+        startDate = picked
+        if (endDate.isBefore(picked)) endDate = picked
+    }
+
+    fun applyEndDate(picked: LocalDate) {
+        endDate = if (picked.isBefore(startDate)) startDate else picked
+    }
+
+    val spanSummary = multiDaySummaryBadge(startDate, endDate)
+
     val saveAction: () -> Unit = {
         val trimmedTitle = title.trim()
-        val parsedDate = parseDateOrNull(dateText)
-        val trimmedTime = timeText.trim()
-        val timeOk = trimmedTime.isEmpty() || Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(trimmedTime)
         when {
             trimmedTitle.isEmpty() -> errorMessage = "제목을 입력해 주세요 ♡"
-            parsedDate == null -> errorMessage = "날짜를 YYYY-MM-DD 형식으로 입력해 주세요 (예: 2026-12-25)"
-            !timeOk -> errorMessage = "시간은 HH:mm 형식으로 입력해 주세요 (예: 18:00)"
             else -> {
-                val normalizedTime = if (trimmedTime.isEmpty()) {
-                    ""
-                } else {
-                    val parts = trimmedTime.split(":")
-                    "%02d:%s".format(parts[0].toInt(), parts[1])
-                }
+                // v1.5.0: multi-day end date goes into the 3rd color_tag segment (zero SQL change)
+                val endForTag = if (endDate.isAfter(startDate)) endDate.toString() else null
                 val saved = DiaryEvent(
                     id = initial?.id ?: UUID.randomUUID().toString(),
                     title = trimmedTitle,
-                    date = parsedDate!!.toString(),
-                    time = normalizedTime,
-                    colorTag = ColorPalette.encodeColorTag(selectedTag, selectedHex),
+                    date = startDate.toString(),
+                    time = timeText.trim(),
+                    colorTag = ColorPalette.encodeColorTag(selectedTag, selectedHex, endForTag),
                     memo = memo.trim(),
                     author = author
                 )
@@ -834,26 +960,118 @@ private fun EventEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = dateText,
-                    onValueChange = { dateText = it },
-                    label = { Text("날짜 (YYYY-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = timeText,
-                    onValueChange = { timeText = it },
-                    label = { Text("시간 (HH:mm, 비워도 돼요)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
 
-                // v1.3.0: 알림 (이 휴대폰 알림)
-                Text(text = "🔔 알림", fontSize = 12.sp, color = TextSoft)
+                // v1.5.0: 시작일 · 종료일 — 탭하면 네이티브 DatePickerDialog
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PickerField(
+                        label = "시작일",
+                        value = datePickerLabel(startDate),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, dayOfMonth ->
+                                    applyStartDate(LocalDate.of(year, month + 1, dayOfMonth))
+                                },
+                                startDate.year,
+                                startDate.monthValue - 1,
+                                startDate.dayOfMonth
+                            ).show()
+                        }
+                    )
+                    PickerField(
+                        label = "종료일",
+                        value = datePickerLabel(endDate),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, dayOfMonth ->
+                                    applyEndDate(LocalDate.of(year, month + 1, dayOfMonth))
+                                },
+                                endDate.year,
+                                endDate.monthValue - 1,
+                                endDate.dayOfMonth
+                            ).show()
+                        }
+                    )
+                }
+
+                // 빠른 기간 선택: 당일 / +1일 / +2일 / +3일
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(0, 1, 2, 3).forEach { extra ->
+                        val target = startDate.plusDays(extra.toLong())
+                        ChoiceChip(
+                            label = if (extra == 0) "당일" else "+${extra}일",
+                            selected = endDate == target,
+                            onClick = { endDate = target }
+                        )
+                    }
+                }
+
+                if (spanSummary != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFFFE4EC), Color(0xFFE9E0FF))))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "💕 $spanSummary",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RoseAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // v1.5.0: 시간 — 탭하면 네이티브 TimePickerDialog + 시간 지우기
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PickerField(
+                        label = "시간 (선택)",
+                        value = timeText.ifBlank { "시간 없음" },
+                        placeholderColor = timeText.isBlank(),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val current = parseTimeOrNull(timeText)
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute -> timeText = "%02d:%02d".format(hour, minute) },
+                                current?.hour ?: 9,
+                                current?.minute ?: 0,
+                                true
+                            ).show()
+                        }
+                    )
+                    if (timeText.isNotBlank()) {
+                        TextButton(
+                            onClick = { timeText = "" },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Text(text = "시간 지우기", fontSize = 11.sp, color = TextSoft, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // v1.5.0: 알림 칩 — FlowRow 로 줄바꿈해서 잘리지 않게!
+                Text(text = "🔔 알림", fontSize = 12.sp, color = TextSoft)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ReminderStore.OPTIONS.forEach { (label, offset) ->
                         ChoiceChip(
@@ -866,21 +1084,22 @@ private fun EventEditorDialog(
                 if (reminderOffset >= 0) {
                     Text(
                         text = if (reminderOffset == ReminderStore.OFFSET_1_DAY_9AM) {
-                            "일정 하루 전날 오전 9시에 알려드려요 ♥"
+                            "일정 시작일 하루 전날 오전 9시에 알려드려요 ♥"
                         } else if (timeText.trim().isEmpty()) {
-                            "시간이 비어 있으면 오전 9시에 알려드려요 ♥"
+                            "시간이 비어 있으면 시작일 오전 9시에 알려드려요 ♥"
                         } else {
-                            "일정 시간에 맞춰 이 휴대폰으로 알려드려요 ♥"
+                            "일정 시작일 시간에 맞춰 이 휴대폰으로 알려드려요 ♥"
                         },
                         fontSize = 10.5.sp,
                         color = RoseAccent
                     )
                 }
 
+                // v1.5.0: 컬러 태그 칩 — FlowRow 로 줄바꿈
                 Text(text = "컬러 태그", fontSize = 12.sp, color = TextSoft)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     COLOR_TAGS.forEach { tag ->
                         ChoiceChip(
@@ -896,10 +1115,11 @@ private fun EventEditorDialog(
                     }
                 }
 
+                // v1.5.0: 텍스트 배경색 8가지 — FlowRow 로 2줄에 걸쳐 모두 보이게
                 Text(text = "텍스트 배경색 (8가지)", fontSize = 12.sp, color = TextSoft)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ColorPalette.EVENT_COLORS.forEach { color ->
                         val selected = selectedHex.equals(color.hex, ignoreCase = true)

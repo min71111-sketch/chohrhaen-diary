@@ -1,5 +1,7 @@
 package com.chohrhaen.diary.data
 
+import java.time.LocalDate
+
 /** 8 selectable event pill colors (white text contrast >= 4.5 on every color). */
 data class EventColor(
     val key: String,
@@ -11,13 +13,15 @@ data class EventColor(
 /**
  * Result of parsing the single Supabase `color_tag` text column.
  * Format written by v1.2.0: "태그|#RRGGBB" (e.g. "데이트|#D8356C").
+ * v1.5.0 multi-day extension: "태그|#RRGGBB|YYYY-MM-DD" (end date, only when it differs from start).
  * Also accepts a bare hex "#RRGGBB", a palette key ("pink"), and the legacy
  * Korean tags ("데이트"/"기념일"/"여행"/"병원"/"일상") — zero SQL migration!
  */
 data class ParsedColorTag(
     val tag: String,
     val hex: String,
-    val colorKey: String
+    val colorKey: String,
+    val endDate: String? = null
 )
 
 object ColorPalette {
@@ -63,6 +67,7 @@ object ColorPalette {
     )
 
     private val HEX_REGEX = Regex("^#?[0-9A-Fa-f]{6}$")
+    private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
     fun colorByKey(key: String): EventColor =
         EVENT_COLORS.firstOrNull { it.key == key } ?: EVENT_COLORS.first { it.key == "purple" }
@@ -93,39 +98,58 @@ object ColorPalette {
         return "#$digits"
     }
 
-    /** Parses any stored `color_tag` value into (tag, hex, palette key). */
+    /** Normalizes an ISO `YYYY-MM-DD` string (returns null for invalid dates). */
+    fun normalizeIsoDate(value: String?): String? {
+        val trimmed = value?.trim().orEmpty()
+        if (!ISO_DATE_REGEX.matches(trimmed)) return null
+        return try {
+            LocalDate.parse(trimmed).toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Parses any stored `color_tag` value into (tag, hex, palette key, optional endDate). */
     fun parseColorTag(raw: String?): ParsedColorTag {
         val value = raw?.trim().orEmpty()
         if (value.isEmpty()) {
-            return ParsedColorTag(DEFAULT_TAG, DEFAULT_HEX, "purple")
+            return ParsedColorTag(DEFAULT_TAG, DEFAULT_HEX, "purple", null)
         }
         if (value.contains("|")) {
-            val pieces = value.split("|", limit = 2)
-            val tag = pieces[0].trim().let { if (it in TAG_DEFAULT_KEY) it else DEFAULT_TAG }
+            val pieces = value.split("|")
+            val tag = pieces.getOrNull(0)?.trim().let { if (it in TAG_DEFAULT_KEY) it else DEFAULT_TAG }
             val hex = normalizeHex(pieces.getOrNull(1)) ?: defaultHexForTag(tag)
-            return ParsedColorTag(tag, hex, colorByHex(hex).key)
+            val endDate = normalizeIsoDate(pieces.getOrNull(2))
+            return ParsedColorTag(tag, hex, colorByHex(hex).key, endDate)
         }
         normalizeHex(value)?.let { hex ->
-            return ParsedColorTag(DEFAULT_TAG, hex, colorByHex(hex).key)
+            return ParsedColorTag(DEFAULT_TAG, hex, colorByHex(hex).key, null)
         }
         val lower = value.lowercase()
         if (EVENT_COLORS.any { it.key == lower }) {
             val color = colorByKey(lower)
-            return ParsedColorTag(DEFAULT_TAG, color.hex, color.key)
+            return ParsedColorTag(DEFAULT_TAG, color.hex, color.key, null)
         }
         if (value in TAG_DEFAULT_KEY) {
             val hex = defaultHexForTag(value)
-            return ParsedColorTag(value, hex, colorByHex(hex).key)
+            return ParsedColorTag(value, hex, colorByHex(hex).key, null)
         }
-        return ParsedColorTag(DEFAULT_TAG, DEFAULT_HEX, "purple")
+        return ParsedColorTag(DEFAULT_TAG, DEFAULT_HEX, "purple", null)
     }
 
-    /** "태그|#RRGGBB" — the only place the chosen pill color is stored (existing color_tag column). */
-    fun encodeColorTag(tag: String, hex: String): String {
+    /**
+     * "태그|#RRGGBB" (single day) or "태그|#RRGGBB|YYYY-MM-DD" (multi-day end date) —
+     * the only place the pill color + end date are stored (existing color_tag column, zero SQL change).
+     */
+    fun encodeColorTag(tag: String, hex: String, endDate: String? = null): String {
         val safeTag = tag.trim().ifBlank { DEFAULT_TAG }
         val safeHex = normalizeHex(hex) ?: DEFAULT_HEX
-        return "$safeTag|$safeHex"
+        val safeEnd = normalizeIsoDate(endDate)
+        return if (safeEnd != null) "$safeTag|$safeHex|$safeEnd" else "$safeTag|$safeHex"
     }
+
+    /** End date stored in the third color_tag segment, or null for single-day/legacy values. */
+    fun endDateOf(raw: String?): String? = parseColorTag(raw).endDate
 
     fun pillHex(raw: String?): String = parseColorTag(raw).hex
 

@@ -11,6 +11,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # v1.5.0: injected from GitHub Actions Secrets only (never stored in the repo or ZIP)
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      COUPLE_CODE: ${{ secrets.COUPLE_CODE }}
+      APP_SETUP_PIN_HASH: ${{ secrets.APP_SETUP_PIN_HASH }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -47,7 +47,7 @@
   var DDAY_TITLE = '__DDAY__';
   var DDAY_EMOJIS = ['♥', '💍', '🎂', '✈️', '🎉', '🌸'];
   var SETTINGS_PAGES = ['main', 'nickname', 'supabase', 'dday', 'home', 'splash', 'background', 'miniphoto', 'about'];
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.5.0';
 
   var state = {
     settings: loadSettings(),
@@ -134,6 +134,12 @@
     return Math.round((b.getTime() - a.getTime()) / 86400000);
   }
 
+  function addDaysStr(dateStr, days) {
+    var d = parseDateStr(dateStr);
+    if (!d) return dateStr;
+    return dateToStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + Number(days || 0)));
+  }
+
   function fmtTimestamp(ms) {
     if (!ms) return '';
     var d = new Date(Number(ms));
@@ -187,30 +193,96 @@
     return colorByKey(TAG_DEFAULT_KEY[tag] || 'purple').hex;
   }
 
-  // "태그|#RRGGBB", "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key }
+  // "태그|#RRGGBB", "태그|#RRGGBB|YYYY-MM-DD" (v1.5.0 multi-day), "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key, endDate }
+  function normalizeIsoDate(value) {
+    var s = String(value === null || value === undefined ? '' : value).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    return parseDateStr(s) ? s : null;
+  }
+
   function parseColorTag(raw) {
     var value = String(raw === null || raw === undefined ? '' : raw).trim();
-    if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+    if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple', endDate: null };
     if (value.indexOf('|') !== -1) {
       var parts = value.split('|');
       var rawTag = parts[0].trim();
       var tag = TAG_DEFAULT_KEY[rawTag] ? rawTag : '일상';
       var hex = normalizeHex(parts[1]) || defaultHexForTag(tag);
-      return { tag: tag, hex: hex, key: colorKeyOfHex(hex) };
+      var endDate = parts.length >= 3 ? normalizeIsoDate(parts[2]) : null;
+      return { tag: tag, hex: hex, key: colorKeyOfHex(hex), endDate: endDate };
     }
     var bare = normalizeHex(value);
-    if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare) };
+    if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare), endDate: null };
     var lower = value.toLowerCase();
     for (var i = 0; i < EVENT_COLORS.length; i++) {
-      if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower };
+      if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower, endDate: null };
     }
-    if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value] };
-    return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+    if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value], endDate: null };
+    return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple', endDate: null };
   }
 
-  function encodeColorTag(tag, hex) {
+  function encodeColorTag(tag, hex, endDate) {
     var t = TAG_DEFAULT_KEY[tag] ? tag : '일상';
-    return t + '|' + (normalizeHex(hex) || defaultHexForTag('일상'));
+    var base = t + '|' + (normalizeHex(hex) || defaultHexForTag('일상'));
+    var end = normalizeIsoDate(endDate);
+    return end ? (base + '|' + end) : base;
+  }
+
+  /* ---------------- v1.5.0 multi-day event helpers ---------------- */
+  function eventEndDate(e) {
+    if (!e || !e.date) return (e && e.date) || '';
+    var end = parseColorTag(e.colorTag).endDate;
+    return (end && end > e.date) ? end : e.date;
+  }
+
+  function eventSpanDays(e) {
+    var end = eventEndDate(e);
+    return Math.max(1, daysBetween(e.date, end) + 1);
+  }
+
+  function eventOccursOn(e, ds) {
+    return !!e && !e.deleted && !!e.date && !!ds && ds >= e.date && ds <= eventEndDate(e);
+  }
+
+  // "1/21 ~ 1/24 (4일)" for multi-day events, '' for single-day events
+  function eventRangeLabel(e) {
+    var span = eventSpanDays(e);
+    if (span <= 1) return '';
+    var s = parseDateStr(e.date);
+    var en = parseDateStr(eventEndDate(e));
+    if (!s || !en) return '';
+    return (s.getMonth() + 1) + '/' + s.getDate() + ' ~ ' + (en.getMonth() + 1) + '/' + en.getDate() + ' (' + span + '일)';
+  }
+
+  // "4일간 일정 (01.21 ~ 01.24)" cute editor summary badge
+  function eventSpanSummary(startStr, endStr) {
+    var s = parseDateStr(startStr);
+    var en = parseDateStr(endStr);
+    if (!s || !en) return '';
+    var span = daysBetween(startStr, endStr) + 1;
+    if (span <= 1) return '';
+    return span + '일간 일정 (' + pad2(s.getMonth() + 1) + '.' + pad2(s.getDate()) + ' ~ ' + pad2(en.getMonth() + 1) + '.' + pad2(en.getDate()) + ')';
+  }
+
+  // Expands each event across every day from start through end (max 366 days safety cap).
+  // Ordering follows (start date, time, title) so multi-day bars keep a stable lane.
+  function expandEventsByDate(events) {
+    var byDate = {};
+    var sorted = sortEvents((events || []).filter(function (e) { return !e.deleted && e.date; }));
+    sorted.forEach(function (e) {
+      var start = parseDateStr(e.date);
+      if (!start) return;
+      var end = parseDateStr(eventEndDate(e)) || start;
+      var total = Math.min(366, Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1));
+      for (var i = 0; i < total; i++) {
+        var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        var ds = dateToStr(d);
+        var position = total === 1 ? 'single' : (i === 0 ? 'start' : (i === total - 1 ? 'end' : 'mid'));
+        if (!byDate[ds]) byDate[ds] = [];
+        byDate[ds].push({ event: e, position: position, spanDays: total });
+      }
+    });
+    return byDate;
   }
 
   function pillHex(raw) { return parseColorTag(raw).hex; }
@@ -617,6 +689,39 @@
 
   function persistSettings() {
     try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+  }
+
+  // v1.5.0: private one-tap setup link (#url=...&key=...&code=...). Hash fragments never leave the device,
+  // are applied once on load, and are immediately wiped from the address bar via history.replaceState.
+  function importSettingsFromHash() {
+    var hash = String(window.location.hash || '');
+    if (hash.length < 2) return false;
+    var raw = hash.charAt(0) === '#' ? hash.slice(1) : hash;
+    if (raw.indexOf('=') === -1) return false;
+    var params = {};
+    raw.split('&').forEach(function (pair) {
+      var idx = pair.indexOf('=');
+      if (idx <= 0) return;
+      var k = decodeURIComponent(pair.slice(0, idx)).toLowerCase();
+      var v = decodeURIComponent(pair.slice(idx + 1).replace(/\+/g, ' '));
+      params[k] = v;
+    });
+    var url = (params.url || params.supabase_url || '').trim().replace(/\/+$/, '');
+    var key = (params.key || params.anon_key || params.supabase_anon_key || '').trim();
+    var code = (params.code || params.couple_code || params.couple || '').trim();
+    var changed = false;
+    if (url && /^https?:\/\//.test(url)) { state.settings.supabaseUrl = url; changed = true; }
+    if (key) { state.settings.supabaseAnonKey = key; changed = true; }
+    if (code) { state.settings.coupleCode = code; changed = true; }
+    if (changed) persistSettings();
+    try {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } else {
+        window.location.hash = '';
+      }
+    } catch (e) {}
+    return changed;
   }
 
   function isConfigured() {
@@ -1320,7 +1425,7 @@
     if (!el) return;
     if (state.todayBannerDismissed) { el.innerHTML = ''; return; }
     var today = todayStr();
-    var todays = state.data.events.filter(function (e) { return !e.deleted && e.date === today; })
+    var todays = state.data.events.filter(function (e) { return eventOccursOn(e, today); })
       .sort(function (a, b) {
         var at = a.time || '';
         var bt = b.time || '';
@@ -1329,7 +1434,9 @@
     if (!todays.length) { el.innerHTML = ''; return; }
     var first = todays[0];
     var hol = holidayName(today);
+    var range = eventRangeLabel(first);
     var text = (hol ? hol + ' · ' : '') + '오늘의 일정: ' + (first.time ? first.time + ' ' : '') + first.title +
+      (range ? ' (' + range + ')' : '') +
       (todays.length > 1 ? ' 외 ' + (todays.length - 1) + '개' : '');
     el.innerHTML = '<div class="today-banner"><span>🔔 ' + esc(text) + '</span>' +
       '<button type="button" class="today-banner-x" id="today-banner-close" aria-label="오늘의 일정 배너 닫기">✕</button></div>';
@@ -1353,7 +1460,7 @@
       : '';
     var html = '<div class="dday-row">' + miniPhotoBtn + ddayChips + addChip + '</div>';
 
-    var upcoming = state.data.events.filter(function (e) { return !e.deleted && e.date >= today; })
+    var upcoming = state.data.events.filter(function (e) { return !e.deleted && eventEndDate(e) >= today; })
       .sort(function (a, b) {
         var ak = (a.date || '') + (a.time || '');
         var bk = (b.date || '') + (b.time || '');
@@ -1365,7 +1472,8 @@
         var parsed = parseColorTag(e.colorTag);
         var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
         var diff = daysBetween(today, e.date);
-        var label = diff <= 0 ? 'D-DAY' : ('D-' + diff);
+        var ongoing = e.date < today && eventEndDate(e) >= today;
+        var label = ongoing ? '진행 중' : (diff <= 0 ? 'D-DAY' : ('D-' + diff));
         return '<button type="button" class="dday-chip event-chip" data-date="' + esc(e.date) + '" style="background:' + c[1] + ';">' +
           '<b style="color:' + parsed.hex + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
       }).join('');
@@ -1377,6 +1485,7 @@
   function renderEventCard(e) {
     var parsed = parseColorTag(e.colorTag);
     var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
+    var range = eventRangeLabel(e);
     return '<div class="event-card" style="--bar-color:' + parsed.hex + ';">' +
       '<div class="event-meta-row">' +
         '<span class="tag-badge" style="background:' + c[1] + ';color:' + c[0] + ';">' + c[2] + ' ' + esc(parsed.tag) + '</span>' +
@@ -1385,7 +1494,10 @@
         (isSample(e.id) ? '<span class="sample-badge">샘플</span>' : '') +
         '<span class="author-badge">♥ ' + esc(e.author) + '</span>' +
       '</div>' +
-      '<p class="event-title">' + esc(e.title) + '</p>' +
+      '<div class="event-title-row">' +
+        '<p class="event-title">' + esc(e.title) + '</p>' +
+        (range ? '<span class="event-range-badge">🗓 ' + esc(range) + '</span>' : '') +
+      '</div>' +
       (e.memo ? '<p class="event-memo">' + esc(e.memo) + '</p>' : '') +
       '<div class="card-actions">' +
         '<button type="button" class="btn ghost" data-action="edit-event" data-id="' + esc(e.id) + '">수정</button>' +
@@ -1394,9 +1506,10 @@
     '</div>';
   }
 
-  function renderCalPill(e, dim) {
+  function renderCalPill(occ, dim) {
+    var e = occ.event;
     var p = parseColorTag(e.colorTag);
-    return '<span class="cal-pill' + (dim ? ' muted' : '') + '" style="background:' + p.hex + ';color:' + pillTextColor(p.hex) + ';">' + esc(e.title) + '</span>';
+    return '<span class="cal-pill span-' + occ.position + (dim ? ' muted' : '') + '" style="background:' + p.hex + ';color:' + pillTextColor(p.hex) + ';">' + esc(e.title) + '</span>';
   }
 
   function renderCalendar() {
@@ -1407,12 +1520,9 @@
     var grid = byId('calendar-grid');
     if (!grid) return;
 
+    // v1.5.0: multi-day events are expanded onto every day from start through end
     var activeEvents = state.data.events.filter(function (e) { return !e.deleted; });
-    var byDate = {};
-    activeEvents.forEach(function (e) {
-      if (!byDate[e.date]) byDate[e.date] = [];
-      byDate[e.date].push(e);
-    });
+    var byDate = expandEventsByDate(activeEvents);
 
     var today = todayStr();
     var first = new Date(state.calYear, state.calMonth, 1);
@@ -1425,11 +1535,7 @@
       var ds = dateToStr(d);
       var dim = d.getMonth() !== state.calMonth || d.getFullYear() !== state.calYear;
       // 샘플 캘린더처럼 이전/다음 달 칸에도 일정 알약을 그대로 보여줘요
-      var dayEvents = (byDate[ds] || []).slice().sort(function (a, b) {
-        var at = a.time || '';
-        var bt = b.time || '';
-        return at < bt ? -1 : at > bt ? 1 : 0;
-      });
+      var dayOccurrences = byDate[ds] || [];
       var cls = ['cal-cell'];
       var dow = d.getDay();
       if (dow === 0) cls.push('sun');
@@ -1440,12 +1546,12 @@
       var hol = holidayName(ds);
       if (hol) cls.push('holiday');
       var pills = '';
-      if (dayEvents.length) {
-        pills += renderCalPill(dayEvents[0], dim);
-        if (dayEvents.length === 2) {
-          pills += renderCalPill(dayEvents[1], dim);
-        } else if (dayEvents.length > 2) {
-          pills += '<span class="cal-pill more' + (dim ? ' muted' : '') + '">+' + (dayEvents.length - 1) + '</span>';
+      if (dayOccurrences.length) {
+        pills += renderCalPill(dayOccurrences[0], dim);
+        if (dayOccurrences.length === 2) {
+          pills += renderCalPill(dayOccurrences[1], dim);
+        } else if (dayOccurrences.length > 2) {
+          pills += '<span class="cal-pill more' + (dim ? ' muted' : '') + '">+' + (dayOccurrences.length - 1) + '</span>';
         }
       }
       cells.push('<button type="button" class="' + cls.join(' ') + '" data-date="' + ds + '">' +
@@ -1468,16 +1574,12 @@
       selSub.style.color = selHol ? '#D9405C' : '';
       selSub.style.fontWeight = selHol ? '700' : '';
     }
-    var selEvents = (byDate[state.selectedDate] || []).slice().sort(function (a, b) {
-      var at = a.time || '';
-      var bt = b.time || '';
-      return at < bt ? -1 : at > bt ? 1 : 0;
-    });
+    var selOccurrences = byDate[state.selectedDate] || [];
     if (listEl) {
-      if (!selEvents.length) {
+      if (!selOccurrences.length) {
         listEl.innerHTML = '<div class="empty-card"><span class="emoji">♡</span>이 날은 아직 일정이 없어요.<br />소소한 약속도 좋아요 ♡</div>';
       } else {
-        listEl.innerHTML = selEvents.map(renderEventCard).join('');
+        listEl.innerHTML = selOccurrences.map(function (occ) { return renderEventCard(occ.event); }).join('');
       }
     }
   }
@@ -1852,18 +1954,20 @@
     });
   }
 
-  /* ---------------- Event editor modal ---------------- */
+  /* ---------------- Event editor modal (v1.5.0: 시작일·종료일 날짜 피커 + 기간 일정) ---------------- */
   function openEventModal(existing) {
     var isEdit = !!existing;
+    var defaultStart = (existing && existing.date) ? existing.date : (state.selectedDate || todayStr());
     var ev = existing
       ? Object.assign({}, existing)
       : {
-          id: uid(), title: '', date: state.selectedDate || todayStr(), time: '',
+          id: uid(), title: '', date: defaultStart, time: '',
           colorTag: '데이트', memo: '', author: state.settings.myNickname || '초르'
         };
     var initialParsed = parseColorTag(ev.colorTag);
+    var initialEnd = (initialParsed.endDate && initialParsed.endDate > ev.date) ? initialParsed.endDate : ev.date;
     var draft = {
-      id: ev.id, title: ev.title, date: ev.date, time: ev.time, memo: ev.memo, author: ev.author,
+      id: ev.id, title: ev.title, date: ev.date, endDate: initialEnd, time: ev.time || '', memo: ev.memo, author: ev.author,
       tag: initialParsed.tag, hex: initialParsed.hex
     };
     var colorTouched = false;
@@ -1883,6 +1987,10 @@
       var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
       return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-author="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
     }).join('');
+    var spanChipDefs = [['0', '당일'], ['1', '+1일'], ['2', '+2일'], ['3', '+3일']];
+    var spanChips = spanChipDefs.map(function (p) {
+      return '<button type="button" class="choice-chip span-chip" data-days="' + p[0] + '">' + p[1] + '</button>';
+    }).join('');
     var previewTitle = (ev.title || '').trim() || '일정 제목 미리보기';
 
     openModal(
@@ -1890,8 +1998,14 @@
       '<div class="modal-form">' +
         '<input id="ev-title" class="text-input" placeholder="제목" value="' + esc(ev.title) + '" />' +
         '<div class="form-row">' +
-          '<input id="ev-date" class="text-input" placeholder="YYYY-MM-DD" inputmode="numeric" value="' + esc(ev.date) + '" />' +
-          '<input id="ev-time" class="text-input" placeholder="HH:mm (선택)" value="' + esc(ev.time) + '" />' +
+          '<label class="picker-field"><span class="picker-label">시작일</span><input id="ev-date" class="text-input picker-input" type="date" value="' + esc(draft.date) + '" /></label>' +
+          '<label class="picker-field"><span class="picker-label">종료일</span><input id="ev-end-date" class="text-input picker-input" type="date" value="' + esc(draft.endDate) + '" /></label>' +
+        '</div>' +
+        '<div class="chip-row span-chips" id="ev-span-chips">' + spanChips + '</div>' +
+        '<div id="ev-span-summary" class="span-summary hidden"></div>' +
+        '<div class="form-row time-row">' +
+          '<label class="picker-field grow"><span class="picker-label">시간 (선택)</span><input id="ev-time" class="text-input picker-input" type="time" value="' + esc(ev.time || '') + '" /></label>' +
+          '<button type="button" class="btn ghost small-btn" id="ev-time-clear">시간 지우기</button>' +
         '</div>' +
         '<div><p class="muted small">컬러 태그</p><div class="chip-row" id="ev-tags">' + tagButtons + '</div></div>' +
         '<div><p class="muted small">텍스트 배경색 (8가지)</p><div class="color-swatches" id="ev-colors">' + colorButtons + '</div></div>' +
@@ -1912,6 +2026,11 @@
     var authorsEl = byId('ev-authors');
     var titleEl = byId('ev-title');
     var previewPill = byId('ev-preview-pill');
+    var startEl = byId('ev-date');
+    var endEl = byId('ev-end-date');
+    var timeEl = byId('ev-time');
+    var spanChipsEl = byId('ev-span-chips');
+    var spanSummaryEl = byId('ev-span-summary');
 
     function refreshPreview() {
       if (!previewPill) return;
@@ -1928,6 +2047,53 @@
       });
       refreshPreview();
     }
+
+    function syncSpanUI() {
+      Array.prototype.forEach.call(spanChipsEl.children, function (b) {
+        var days = parseInt(b.getAttribute('data-days'), 10) || 0;
+        var target = addDaysStr(draft.date, days);
+        var isSel = draft.endDate === target;
+        b.className = 'choice-chip span-chip' + (isSel ? ' selected' : '');
+        b.style.cssText = isSel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      });
+      var summary = eventSpanSummary(draft.date, draft.endDate);
+      if (summary) {
+        spanSummaryEl.textContent = '💕 ' + summary;
+        spanSummaryEl.classList.remove('hidden');
+      } else {
+        spanSummaryEl.textContent = '';
+        spanSummaryEl.classList.add('hidden');
+      }
+    }
+
+    // v1.5.0: 종료일 >= 시작일 보장 (시작일을 종료일 뒤로 옮기면 종료일이 따라옵니다)
+    function applyDateInputs(changed) {
+      var s = parseDateStr(startEl.value) ? dateToStr(parseDateStr(startEl.value)) : draft.date;
+      var e = parseDateStr(endEl.value) ? dateToStr(parseDateStr(endEl.value)) : draft.endDate;
+      if (changed === 'start' && e < s) e = s;
+      if (e < s) e = s;
+      draft.date = s;
+      draft.endDate = e;
+      startEl.value = s;
+      endEl.value = e;
+      syncSpanUI();
+    }
+
+    startEl.addEventListener('change', function () { applyDateInputs('start'); });
+    endEl.addEventListener('change', function () { applyDateInputs('end'); });
+
+    spanChipsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-days]');
+      if (!btn) return;
+      var days = parseInt(btn.getAttribute('data-days'), 10) || 0;
+      draft.date = parseDateStr(startEl.value) ? dateToStr(parseDateStr(startEl.value)) : draft.date;
+      draft.endDate = addDaysStr(draft.date, days);
+      startEl.value = draft.date;
+      endEl.value = draft.endDate;
+      syncSpanUI();
+    });
+
+    byId('ev-time-clear').addEventListener('click', function () { timeEl.value = ''; });
 
     tagsEl.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-tag]');
@@ -1970,14 +2136,17 @@
     byId('ev-cancel').addEventListener('click', closeModal);
     byId('ev-save').addEventListener('click', function () {
       var title = titleEl.value.trim();
-      var dateStr = byId('ev-date').value.trim();
-      var timeStr = byId('ev-time').value.trim();
+      var timeStr = timeEl.value.trim();
       var memo = byId('ev-memo').value.trim();
       var errEl = byId('ev-error');
-      var parsed = parseDateStr(dateStr);
+      var parsedStart = parseDateStr(startEl.value.trim());
+      var parsedEnd = parseDateStr(endEl.value.trim());
       var timeOk = !timeStr || /^([01]?\d|2[0-3]):[0-5]\d$/.test(timeStr);
       if (!title) { errEl.textContent = '제목을 입력해 주세요 ♡'; return; }
-      if (!parsed) { errEl.textContent = '날짜를 YYYY-MM-DD 형식으로 입력해 주세요 (예: 2026-12-25)'; return; }
+      if (!parsedStart) { errEl.textContent = '시작일을 선택해 주세요 ♡'; return; }
+      var startStr = dateToStr(parsedStart);
+      var endStr = parsedEnd ? dateToStr(parsedEnd) : startStr;
+      if (endStr < startStr) endStr = startStr;
       if (!timeOk) { errEl.textContent = '시간은 HH:mm 형식으로 입력해 주세요 (예: 18:00)'; return; }
       var normalizedTime = '';
       if (timeStr) {
@@ -1985,11 +2154,14 @@
         normalizedTime = pad2(parseInt(parts[0], 10)) + ':' + parts[1];
       }
       saveEvent(isEdit ? existing.id : null, {
-        id: draft.id, title: title, date: dateToStr(parsed), time: normalizedTime,
-        colorTag: encodeColorTag(draft.tag, draft.hex), memo: memo, author: draft.author
+        id: draft.id, title: title, date: startStr, time: normalizedTime,
+        colorTag: encodeColorTag(draft.tag, draft.hex, endStr > startStr ? endStr : null),
+        memo: memo, author: draft.author
       });
       closeModal();
     });
+
+    syncSpanUI();
   }
 
   /* ---------------- D-Day editor modal (v1.3.0) ---------------- */
@@ -2894,6 +3066,8 @@
   }
 
   function init() {
+    // v1.5.0: apply a private #url=&key=&code= setup hash once, then wipe it from the URL bar
+    try { importSettingsFromHash(); } catch (e) {}
     // v1.4.0: Supabase 상세는 전용 하위 페이지에서 항상 펼쳐서 보여줘요
     state.supabaseExpanded = true;
     wireEvents();

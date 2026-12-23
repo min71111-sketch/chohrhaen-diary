@@ -197,25 +197,79 @@ function defaultHexForTag(tag) {
   return colorByKey(TAG_DEFAULT_KEY[tag] || 'purple').hex;
 }
 
-// "태그|#RRGGBB", "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key }
+function normalizeIsoDate(value) {
+  const s = String(value === null || value === undefined ? '' : value).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  return parseDateStr(s) ? s : null;
+}
+
+// "태그|#RRGGBB", "태그|#RRGGBB|YYYY-MM-DD" (v1.5.0 multi-day), "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key, endDate }
 function parseColorTag(raw) {
   const value = String(raw === null || raw === undefined ? '' : raw).trim();
-  if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+  if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple', endDate: null };
   if (value.indexOf('|') !== -1) {
     const parts = value.split('|');
     const rawTag = parts[0].trim();
     const tag = TAG_DEFAULT_KEY[rawTag] ? rawTag : '일상';
     const hex = normalizeHex(parts[1]) || defaultHexForTag(tag);
-    return { tag: tag, hex: hex, key: colorKeyOfHex(hex) };
+    const endDate = parts.length >= 3 ? normalizeIsoDate(parts[2]) : null;
+    return { tag: tag, hex: hex, key: colorKeyOfHex(hex), endDate: endDate };
   }
   const bare = normalizeHex(value);
-  if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare) };
+  if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare), endDate: null };
   const lower = value.toLowerCase();
   for (let i = 0; i < EVENT_COLORS.length; i++) {
-    if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower };
+    if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower, endDate: null };
   }
-  if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value] };
-  return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+  if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value], endDate: null };
+  return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple', endDate: null };
+}
+
+// ---------------- v1.5.0 multi-day event helpers ----------------
+function eventEndDate(e) {
+  if (!e || !e.date) return (e && e.date) || '';
+  const parsed = parseColorTag(e.colorTag);
+  return (parsed.endDate && parsed.endDate > e.date) ? parsed.endDate : e.date;
+}
+
+function eventSpanDays(e) {
+  return Math.max(1, daysBetween(e.date, eventEndDate(e)) + 1);
+}
+
+function eventOccursOn(e, ds) {
+  return !!e && !!e.date && !!ds && ds >= e.date && ds <= eventEndDate(e);
+}
+
+function eventRangeShort(e) {
+  const span = eventSpanDays(e);
+  if (span <= 1) return '';
+  const s = parseDateStr(e.date);
+  const en = parseDateStr(eventEndDate(e));
+  if (!s || !en) return '';
+  return (s.getMonth() + 1) + '/' + s.getDate() + '~' + (en.getMonth() + 1) + '/' + en.getDate();
+}
+
+function expandEventsByDate(events) {
+  const byDate = {};
+  const sorted = (events || []).filter(function (e) { return e && e.date; }).slice().sort(function (a, b) {
+    const ak = (a.date || '') + ' ' + (a.time || '') + ' ' + (a.title || '');
+    const bk = (b.date || '') + ' ' + (b.time || '') + ' ' + (b.title || '');
+    return ak < bk ? -1 : ak > bk ? 1 : 0;
+  });
+  sorted.forEach(function (e) {
+    const start = parseDateStr(e.date);
+    if (!start) return;
+    const end = parseDateStr(eventEndDate(e)) || start;
+    const total = Math.min(366, Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1));
+    for (let i = 0; i < total; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const ds = dateStr(d);
+      const position = total === 1 ? 'single' : (i === 0 ? 'start' : (i === total - 1 ? 'end' : 'mid'));
+      if (!byDate[ds]) byDate[ds] = [];
+      byDate[ds].push({ event: e, position: position, spanDays: total });
+    }
+  });
+  return byDate;
 }
 
 function pillTextColor(hex) {
@@ -326,7 +380,7 @@ function demoSampleEvents() {
 function upcomingEvents(events) {
   const today = todayStr();
   return events
-    .filter(function (e) { return e.date && e.date >= today; })
+    .filter(function (e) { return e.date && eventEndDate(e) >= today; })
     .sort(function (a, b) {
       const ak = (a.date || '') + ' ' + (a.time || '');
       const bk = (b.date || '') + ' ' + (b.time || '');
@@ -334,12 +388,13 @@ function upcomingEvents(events) {
     });
 }
 
+// v1.5.0: includes every day a multi-day event covers (start ~ end)
 function eventsForDate(events, dateStrVal) {
   return events
-    .filter(function (e) { return e.date === dateStrVal; })
+    .filter(function (e) { return eventOccursOn(e, dateStrVal); })
     .sort(function (a, b) {
-      const at = a.time || '';
-      const bt = b.time || '';
+      const at = (a.date || '') + ' ' + (a.time || '');
+      const bt = (b.date || '') + ' ' + (b.time || '');
       return at < bt ? -1 : at > bt ? 1 : 0;
     });
 }
@@ -438,22 +493,25 @@ function addDayCell(row, opts) {
   }
 }
 
-function addEventPill(cell, cellW, ev, muted) {
+function addEventPill(cell, cellW, occ, muted) {
+  const ev = occ.event;
   const parsed = parseColorTag(ev.colorTag);
   const pillH = Math.max(9, fs(7) + 4);
+  const isSpan = occ.position !== 'single';
   const pill = cell.addStack();
   pill.layoutHorizontally();
   pill.centerAlignContent();
-  pill.size = new Size(Math.max(10, cellW - 2), pillH);
-  pill.cornerRadius = 3;
+  // v1.5.0: multi-day bars span the full cell width so they touch across days; middle days are square
+  pill.size = new Size(isSpan ? cellW : Math.max(10, cellW - 2), pillH);
+  pill.cornerRadius = isSpan ? (occ.position === 'mid' ? 0 : 3) : 3;
   pill.backgroundColor = color(parsed.hex, muted ? 0.62 : 1);
-  pill.addSpacer(2);
+  pill.addSpacer(isSpan ? 1 : 2);
   const label = pill.addText(ev.title);
   label.font = Font.boldSystemFont(fs(6.5));
   label.textColor = color(pillTextColor(parsed.hex));
   label.lineLimit = 1;
   label.minimumScaleFactor = 0.7;
-  pill.addSpacer(2);
+  pill.addSpacer(isSpan ? 1 : 2);
 }
 
 function addMorePill(cell, cellW, count) {
@@ -520,7 +578,7 @@ function addDayCellWithPills(row, opts) {
   numWrap.addSpacer();
 
   // Up to 2 colored pill bars with the event title (3+ → first title + "+N")
-  const evs = opts.events || [];
+  const evs = opts.occurrences || [];
   if (evs.length > 0) {
     addEventPill(cell, opts.cellW, evs[0], opts.isDim);
     if (evs.length === 2) {
@@ -544,11 +602,8 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
       const d = new Date(year, month, 1 - startOffset + cellIndex);
       const ds = dateStr(d);
       const dim = d.getMonth() !== month || d.getFullYear() !== year;
-      const dayEvents = (eventsByDate[ds] || []).slice().sort(function (a, b) {
-        const at = a.time || '';
-        const bt = b.time || '';
-        return at < bt ? -1 : at > bt ? 1 : 0;
-      });
+      // v1.5.0: eventsByDate holds DayOccurrence items ({ event, position, spanDays })
+      const dayOccurrences = eventsByDate[ds] || [];
       const hol = holidayName(ds);
       if (opts.showPills) {
         addDayCellWithPills(row, {
@@ -557,13 +612,13 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
           isDim: dim,
           dow: d.getDay(),
           holiday: hol,
-          events: dayEvents,
+          occurrences: dayOccurrences,
           cellW: opts.cellW,
           cellH: opts.cellH,
           fontSize: opts.fontSize
         });
       } else {
-        const dotColors = dayEvents.slice(0, 3).map(function (e) { return tagColor(e.colorTag); });
+        const dotColors = dayOccurrences.slice(0, 3).map(function (o) { return tagColor(o.event.colorTag); });
         addDayCell(row, {
           dayNum: d.getDate(),
           isToday: ds === today,
@@ -622,7 +677,8 @@ function addUpcomingList(parent, events, maxCount, headerText, compact) {
     labelText.textColor = color(tagColor(e.colorTag));
     labelText.lineLimit = 1;
 
-    const titleText = row.addText(e.title + (e.time ? ' · ' + e.time : ''));
+    const rangeShort = eventRangeShort(e);
+    const titleText = row.addText(e.title + (e.time ? ' · ' + e.time : '') + (rangeShort ? ' · ' + rangeShort : ''));
     titleText.font = Font.systemFont(fs(compact ? 9.5 : 10.5));
     titleText.textColor = color(COLORS.textDark);
     titleText.lineLimit = 1;
@@ -661,12 +717,7 @@ function buildLargeWidget(events, info) {
   addHeader(card, now.getFullYear(), now.getMonth(), false);
   card.addSpacer(2);
 
-  const byDate = {};
-  events.forEach(function (e) {
-    if (!e.date) return;
-    if (!byDate[e.date]) byDate[e.date] = [];
-    byDate[e.date].push(e);
-  });
+  const byDate = expandEventsByDate(events);
 
   addWeekdayRow(card, 40, 9);
   addMonthGrid(card, now.getFullYear(), now.getMonth(), byDate, {
@@ -701,12 +752,7 @@ function buildMediumWidget(events, info) {
   const left = body.addStack();
   left.layoutVertically();
   left.spacing = 1;
-  const byDate = {};
-  events.forEach(function (e) {
-    if (!e.date) return;
-    if (!byDate[e.date]) byDate[e.date] = [];
-    byDate[e.date].push(e);
-  });
+  const byDate = expandEventsByDate(events);
   addWeekdayRow(left, 19, 8);
   addMonthGrid(left, now.getFullYear(), now.getMonth(), byDate, {
     cellW: 19, cellH: 16, fontSize: 9, showDots: true

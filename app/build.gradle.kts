@@ -13,8 +13,23 @@ android {
         applicationId = "com.chohrhaen.diary"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
+
+        // v1.5.0: Supabase config + first-launch PIN hash are injected ONLY from GitHub Actions Secrets.
+        // Never hard-coded in source — empty safe defaults for local builds.
+        fun buildConfigQuote(value: String): String {
+            val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+            return "\"$escaped\""
+        }
+        val envSupabaseUrl = (System.getenv("SUPABASE_URL") ?: "").trim()
+        val envSupabaseAnonKey = (System.getenv("SUPABASE_ANON_KEY") ?: "").trim()
+        val envCoupleCode = (System.getenv("COUPLE_CODE") ?: "").trim()
+        val envSetupPinHash = (System.getenv("APP_SETUP_PIN_HASH") ?: "").trim().lowercase()
+        buildConfigField("String", "SUPABASE_URL", buildConfigQuote(envSupabaseUrl))
+        buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigQuote(envSupabaseAnonKey))
+        buildConfigField("String", "COUPLE_CODE", buildConfigQuote(envCoupleCode))
+        buildConfigField("String", "APP_SETUP_PIN_HASH", buildConfigQuote(envSetupPinHash))
     }
 
     buildTypes {
@@ -35,6 +50,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

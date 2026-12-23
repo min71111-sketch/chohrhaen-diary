@@ -15,10 +15,12 @@ import com.chohrhaen.diary.MainActivity
 import com.chohrhaen.diary.R
 import com.chohrhaen.diary.data.AppSettings
 import com.chohrhaen.diary.data.ColorPalette
-import com.chohrhaen.diary.data.DiaryEvent
+import com.chohrhaen.diary.data.DayOccurrence
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.KoreanHolidays
 import com.chohrhaen.diary.data.SettingsStore
+import com.chohrhaen.diary.data.SpanPosition
+import com.chohrhaen.diary.data.expandEventsByDate
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -115,7 +117,8 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val displayedMonth = YearMonth.from(today).plusMonths(offset.toLong())
             val data = DiaryRepository.readSnapshot(context)
             val events = data.events.filter { !it.deleted }
-            val eventsByDate = events.groupBy { it.date }
+            // v1.5.0: multi-day events appear on every covered day so bars connect across cells
+            val occurrencesByDate = expandEventsByDate(events)
 
             val options = manager.getAppWidgetOptions(widgetId)
             val minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
@@ -283,19 +286,19 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 }
 
                 // 이전/다음 달 칸에도 일정 알약을 그대로 보여줘요 (삼성 캘린더처럼)
-                val dayEvents = eventsByDate[dateStr].orEmpty().sortedBy { it.time }
+                val dayOccurrences = occurrencesByDate[dateStr].orEmpty()
 
-                if (dayEvents.isEmpty()) {
+                if (dayOccurrences.isEmpty()) {
                     views.setViewVisibility(ev1Id, View.GONE)
                     views.setViewVisibility(ev2Id, View.GONE)
                 } else {
-                    val first = dayEvents.first()
+                    val first = dayOccurrences.first()
                     bindPill(views, ev1Id, first, pillTextSize, muted = !inDisplayedMonth)
-                    if (dayEvents.size > 1 && showSecondPill) {
-                        if (dayEvents.size > 2) {
-                            bindMorePill(views, ev2Id, "+${dayEvents.size - 1}", pillTextSize)
+                    if (dayOccurrences.size > 1 && showSecondPill) {
+                        if (dayOccurrences.size > 2) {
+                            bindMorePill(views, ev2Id, "+${dayOccurrences.size - 1}", pillTextSize)
                         } else {
-                            bindPill(views, ev2Id, dayEvents[1], pillTextSize, muted = !inDisplayedMonth)
+                            bindPill(views, ev2Id, dayOccurrences[1], pillTextSize, muted = !inDisplayedMonth)
                         }
                     } else {
                         views.setViewVisibility(ev2Id, View.GONE)
@@ -309,12 +312,12 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         private fun bindPill(
             views: RemoteViews,
             pillId: Int,
-            event: DiaryEvent,
+            occurrence: DayOccurrence,
             textSizeSp: Float,
             muted: Boolean
         ) {
-            val drawableRes = R.drawable.widget_pill_gray
-            val drawableId = resolvePillDrawable(event.colorTag, drawableRes)
+            val event = occurrence.event
+            val drawableId = resolvePillDrawable(event.colorTag, occurrence.position)
             val hex = ColorPalette.pillHex(event.colorTag)
             val textHex = ColorPalette.textColorForHex(hex)
             views.setTextViewText(pillId, event.title)
@@ -333,8 +336,16 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             views.setViewVisibility(pillId, View.VISIBLE)
         }
 
-        private fun resolvePillDrawable(colorTag: String, fallback: Int): Int {
-            return when (ColorPalette.parseColorTag(colorTag).colorKey) {
+        /** v1.5.0: continuous bar drawables — rounded left on START, flat MIDDLE, rounded right on END. */
+        private fun resolvePillDrawable(colorTag: String, position: SpanPosition): Int {
+            val key = ColorPalette.parseColorTag(colorTag).colorKey
+            val suffix = when (position) {
+                SpanPosition.START -> "_start"
+                SpanPosition.MIDDLE -> "_mid"
+                SpanPosition.END -> "_end"
+                SpanPosition.SINGLE -> ""
+            }
+            return when (key + suffix) {
                 "green" -> R.drawable.widget_pill_green
                 "pink" -> R.drawable.widget_pill_pink
                 "coral" -> R.drawable.widget_pill_coral
@@ -343,7 +354,31 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 "orange" -> R.drawable.widget_pill_orange
                 "teal" -> R.drawable.widget_pill_teal
                 "gray" -> R.drawable.widget_pill_gray
-                else -> fallback
+                "green_start" -> R.drawable.widget_pill_green_start
+                "pink_start" -> R.drawable.widget_pill_pink_start
+                "coral_start" -> R.drawable.widget_pill_coral_start
+                "blue_start" -> R.drawable.widget_pill_blue_start
+                "purple_start" -> R.drawable.widget_pill_purple_start
+                "orange_start" -> R.drawable.widget_pill_orange_start
+                "teal_start" -> R.drawable.widget_pill_teal_start
+                "gray_start" -> R.drawable.widget_pill_gray_start
+                "green_mid" -> R.drawable.widget_pill_green_mid
+                "pink_mid" -> R.drawable.widget_pill_pink_mid
+                "coral_mid" -> R.drawable.widget_pill_coral_mid
+                "blue_mid" -> R.drawable.widget_pill_blue_mid
+                "purple_mid" -> R.drawable.widget_pill_purple_mid
+                "orange_mid" -> R.drawable.widget_pill_orange_mid
+                "teal_mid" -> R.drawable.widget_pill_teal_mid
+                "gray_mid" -> R.drawable.widget_pill_gray_mid
+                "green_end" -> R.drawable.widget_pill_green_end
+                "pink_end" -> R.drawable.widget_pill_pink_end
+                "coral_end" -> R.drawable.widget_pill_coral_end
+                "blue_end" -> R.drawable.widget_pill_blue_end
+                "purple_end" -> R.drawable.widget_pill_purple_end
+                "orange_end" -> R.drawable.widget_pill_orange_end
+                "teal_end" -> R.drawable.widget_pill_teal_end
+                "gray_end" -> R.drawable.widget_pill_gray_end
+                else -> R.drawable.widget_pill_gray
             }
         }
 

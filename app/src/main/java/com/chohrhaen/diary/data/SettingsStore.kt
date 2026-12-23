@@ -1,6 +1,7 @@
 package com.chohrhaen.diary.data
 
 import android.content.Context
+import com.chohrhaen.diary.BuildConfig
 
 data class AppSettings(
     val supabaseUrl: String = "",
@@ -110,6 +111,39 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_SPLASH_ENABLED, enabled).apply()
     }
 
+    // ---------- v1.5.0: first-launch setup PIN (verified once, never asked again) ----------
+    fun isSetupPinVerified(): Boolean = prefs.getBoolean(KEY_SETUP_PIN_VERIFIED, false)
+
+    fun setSetupPinVerified(verified: Boolean) {
+        prefs.edit().putBoolean(KEY_SETUP_PIN_VERIFIED, verified).apply()
+    }
+
+    /**
+     * Fills Supabase config from BuildConfig (injected via GitHub Actions Secrets)
+     * when the user has not entered their own values yet. Returns true when something was filled.
+     */
+    fun prefillFromBuildConfigIfEmpty(): Boolean {
+        val url = BuildConfig.SUPABASE_URL.trim()
+        val anon = BuildConfig.SUPABASE_ANON_KEY.trim()
+        val couple = BuildConfig.COUPLE_CODE.trim()
+        if (url.isBlank() || anon.isBlank()) return false
+        val current = load()
+        if (current.supabaseUrl.isNotBlank() && current.supabaseAnonKey.isNotBlank()) return false
+        val useCouple = if (current.supabaseUrl.isBlank() || current.coupleCode.isBlank() || current.coupleCode == AppSettings.DEFAULT_COUPLE_CODE) {
+            couple.ifBlank { current.coupleCode }
+        } else {
+            current.coupleCode
+        }
+        save(
+            current.copy(
+                supabaseUrl = current.supabaseUrl.ifBlank { url },
+                supabaseAnonKey = current.supabaseAnonKey.ifBlank { anon },
+                coupleCode = useCouple
+            )
+        )
+        return true
+    }
+
     companion object {
         private const val PREFS_NAME = "chohrhaen_settings"
         private const val KEY_URL = "supabase_url"
@@ -122,5 +156,6 @@ class SettingsStore(context: Context) {
         private const val KEY_WIDGET_THEME = "widget_theme"
         private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
         private const val KEY_SPLASH_ENABLED = "splash_enabled"
+        private const val KEY_SETUP_PIN_VERIFIED = "setup_pin_verified"
     }
 }

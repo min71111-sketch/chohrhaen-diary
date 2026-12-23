@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>SHA-256 helper</title>
+</head>
+<body>
+  <p>This page computes a SHA-256 hash locally in your browser. Nothing is sent anywhere.</p>
+  <input id="pin" type="password" autocomplete="off" />
+  <button id="go" type="button">계산</button>
+  <pre id="out"></pre>
+  <script>
+    document.getElementById('go').addEventListener('click', async function () {
+      var v = document.getElementById('pin').value.trim();
+      var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+      var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+      document.getElementById('out').textContent = hex;
+    });
+  </script>
+</body>
+</html>

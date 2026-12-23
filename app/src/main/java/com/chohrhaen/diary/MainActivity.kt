@@ -51,6 +51,7 @@ import com.chohrhaen.diary.ui.MemoScreen
 import com.chohrhaen.diary.ui.PhotoScreen
 import com.chohrhaen.diary.ui.SETTINGS_PAGE_MINI_PHOTO
 import com.chohrhaen.diary.ui.SettingsScreen
+import com.chohrhaen.diary.ui.SetupPinGateScreen
 import com.chohrhaen.diary.ui.SplashOverlay
 import com.chohrhaen.diary.ui.theme.ChohrhaenTheme
 import com.chohrhaen.diary.ui.theme.CreamBg
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         DiaryRepository.getInstance(applicationContext)
+        val settingsStore = SettingsStore(applicationContext)
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
@@ -78,8 +80,14 @@ class MainActivity : ComponentActivity() {
                 val request = tabRequest.value
                 var selectedTab by rememberSaveable { mutableStateOf(0) }
                 var addEventTrigger by remember { mutableStateOf(0L) }
+                // v1.5.0: one-time first-launch PIN gate (skipped when no hash is injected or already verified)
+                var pinGatePassed by remember {
+                    mutableStateOf(
+                        settingsStore.isSetupPinVerified() || BuildConfig.APP_SETUP_PIN_HASH.isBlank()
+                    )
+                }
                 var splashVisible by remember {
-                    mutableStateOf(SettingsStore(applicationContext).load().splashEnabled)
+                    mutableStateOf(settingsStore.load().splashEnabled)
                 }
                 var splashRunId by remember { mutableStateOf(0) }
 
@@ -92,21 +100,37 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MainApp(
-                        selectedTab = selectedTab,
-                        onSelectTab = { index -> selectedTab = index },
-                        addEventTrigger = addEventTrigger,
-                        onAddEventHandled = { addEventTrigger = 0L },
-                        onPreviewSplash = {
-                            splashRunId += 1
-                            splashVisible = true
-                        }
-                    )
-                    if (splashVisible) {
-                        SplashOverlay(
-                            runId = splashRunId,
-                            onFinished = { splashVisible = false }
+                    if (!pinGatePassed) {
+                        SetupPinGateScreen(
+                            onVerified = {
+                                pinGatePassed = true
+                                val updated = settingsStore.load()
+                                if (updated.isSupabaseConfigured) {
+                                    RealtimeSyncManager.start(applicationContext)
+                                    SyncWorker.schedulePeriodic(applicationContext)
+                                    lifecycleScope.launch {
+                                        SyncEngine.sync(applicationContext)
+                                    }
+                                }
+                            }
                         )
+                    } else {
+                        MainApp(
+                            selectedTab = selectedTab,
+                            onSelectTab = { index -> selectedTab = index },
+                            addEventTrigger = addEventTrigger,
+                            onAddEventHandled = { addEventTrigger = 0L },
+                            onPreviewSplash = {
+                                splashRunId += 1
+                                splashVisible = true
+                            }
+                        )
+                        if (splashVisible) {
+                            SplashOverlay(
+                                runId = splashRunId,
+                                onFinished = { splashVisible = false }
+                            )
+                        }
                     }
                 }
             }
@@ -120,7 +144,13 @@ class MainActivity : ComponentActivity() {
             ReminderScheduler.rescheduleAll(applicationContext)
         } catch (_: Exception) {
         }
-        val settings = SettingsStore(applicationContext).load()
+        val settingsStore = SettingsStore(applicationContext)
+        // v1.5.0: once the first-launch gate has been passed (or is absent), auto-fill the
+        // Supabase config injected from GitHub Actions Secrets when nothing is saved yet.
+        if (settingsStore.isSetupPinVerified() || BuildConfig.APP_SETUP_PIN_HASH.isBlank()) {
+            settingsStore.prefillFromBuildConfigIfEmpty()
+        }
+        val settings = settingsStore.load()
         if (settings.isSupabaseConfigured) {
             RealtimeSyncManager.start(applicationContext)
             SyncWorker.schedulePeriodic(applicationContext)
