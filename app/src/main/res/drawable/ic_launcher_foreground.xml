@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- diary book -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,27 H72 A10,10 0 0 1 82,37 V73 A10,10 0 0 1 72,83 H36 A10,10 0 0 1 26,73 V37 A10,10 0 0 1 36,27 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9EB5"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M38,30 V80" />
+    <!-- cute heart -->
+    <path
+        android:fillColor="#F06292"
+        android:pathData="M56,66 C56,66 41,55.5 41,47.5 C41,42.5 44.6,39.5 48.4,39.5 C51.5,39.5 54.3,41.2 56,43.9 C57.7,41.2 60.5,39.5 63.6,39.5 C67.4,39.5 71,42.5 71,47.5 C71,55.5 56,66 56,66 Z" />
+    <!-- little sparkle -->
+    <path
+        android:fillColor="#FFD3E0"
+        android:pathData="M26.5,60 a2.5,2.5 0 0 1 2.5,2.5 a2.5,2.5 0 0 1 -5,0 a2.5,2.5 0 0 1 2.5,-2.5z" />
+</vector>

@@ -1,0 +1,1795 @@
+/* ============================================================
+   초르핸일기장♥ PWA
+   - Same Supabase tables as the Android app: events / memos / photos
+   - Same DTO field names (couple_code, event_date, event_time, color_tag, items_json, ...)
+   - Same Realtime WebSocket protocol (Phoenix v1.0.0, realtime:public:<table>)
+   - Offline-first: localStorage cache; photos compressed on canvas (max 1280px, JPEG 0.8)
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STORAGE_DATA = 'chohrhaen_data_v1';
+  var STORAGE_SETTINGS = 'chohrhaen_settings_v1';
+  var SAMPLE_PREFIX = 'sample_';
+  var AUTHOR_NAMES = ['초르', '핸'];
+  var COLOR_TAGS = ['데이트', '기념일', '여행', '병원', '일상'];
+  var TABLES = ['events', 'memos', 'photos'];
+  var DEFAULT_COUPLE = 'chohrhaen';
+  var MAX_DIMENSION = 1280;
+  var JPEG_QUALITY = 0.8;
+
+  var TAG_COLORS = {
+    '데이트': ['#FF8FB1', '#FFE4EC', '💕'],
+    '기념일': ['#F06292', '#FFD6E2', '🎀'],
+    '여행': ['#5FB7D4', '#E0F3FA', '✈️'],
+    '병원': ['#5FAF7B', '#E3F4E8', '🏥'],
+    '일상': ['#9B7EDE', '#EFE8FF', '🌸']
+  };
+
+  var state = {
+    settings: loadSettings(),
+    data: loadData(),
+    tab: 'calendar',
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth(),
+    selectedDate: todayStr(),
+    localPhotoUrls: {},
+    pendingPhotoBlobs: {},
+    realtimeStatus: 'disconnected',
+    syncMessage: '',
+    syncing: false
+  };
+
+  var realtime = {
+    ws: null,
+    shouldRun: false,
+    reconnectAttempt: 0,
+    reconnectTimer: null,
+    heartbeatTimer: null
+  };
+
+  var toastTimer = null;
+  var syncDebounceTimer = null;
+  var syncTail = Promise.resolve();
+  var syncQueued = false;
+
+  /* ---------------- tiny utils ---------------- */
+  function byId(id) { return document.getElementById(id); }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function uid() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (e) {}
+    return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function isSample(id) { return String(id || '').indexOf(SAMPLE_PREFIX) === 0; }
+
+  function dateToStr(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function todayStr() { return dateToStr(new Date()); }
+
+  function parseDateStr(value) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || '').trim());
+    if (!m) return null;
+    var y = parseInt(m[1], 10);
+    var mo = parseInt(m[2], 10);
+    var da = parseInt(m[3], 10);
+    var d = new Date(y, mo - 1, da);
+    if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+    return d;
+  }
+
+  function weekdayKo(dateStr) {
+    var d = parseDateStr(dateStr);
+    if (!d) return '';
+    return ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + '요일';
+  }
+
+  function daysBetween(fromStr, toStr) {
+    var a = parseDateStr(fromStr);
+    var b = parseDateStr(toStr);
+    if (!a || !b) return 0;
+    return Math.round((b.getTime() - a.getTime()) / 86400000);
+  }
+
+  function fmtTimestamp(ms) {
+    if (!ms) return '';
+    var d = new Date(Number(ms));
+    if (isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function fmtDateKo(dateStr) {
+    var d = parseDateStr(dateStr);
+    if (!d) return String(dateStr || '');
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + weekdayKo(dateStr) + ')';
+  }
+
+  function tagColor(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[0]; }
+  function tagBg(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[1]; }
+  function tagEmoji(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[2]; }
+
+  function showToast(message) {
+    var el = byId('toast');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2400);
+  }
+
+  /* ---------------- settings / data persistence ---------------- */
+  function loadSettings() {
+    var base = { supabaseUrl: '', supabaseAnonKey: '', coupleCode: DEFAULT_COUPLE, myNickname: '초르', lastSyncAt: 0 };
+    try {
+      var raw = localStorage.getItem(STORAGE_SETTINGS);
+      if (!raw) return base;
+      var p = JSON.parse(raw);
+      return {
+        supabaseUrl: typeof p.supabaseUrl === 'string' ? p.supabaseUrl : '',
+        supabaseAnonKey: typeof p.supabaseAnonKey === 'string' ? p.supabaseAnonKey : '',
+        coupleCode: typeof p.coupleCode === 'string' && p.coupleCode.trim() ? p.coupleCode.trim() : DEFAULT_COUPLE,
+        myNickname: p.myNickname === '핸' ? '핸' : '초르',
+        lastSyncAt: Number(p.lastSyncAt) || 0
+      };
+    } catch (e) {
+      return base;
+    }
+  }
+
+  function persistSettings() {
+    try { localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+  }
+
+  function isConfigured() {
+    var s = state.settings;
+    return !!(s.supabaseUrl && s.supabaseAnonKey && s.coupleCode && /^https?:\/\//.test(s.supabaseUrl));
+  }
+
+  function loadData() {
+    try {
+      var raw = localStorage.getItem(STORAGE_DATA);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return {
+          events: Array.isArray(parsed.events) ? parsed.events : [],
+          memos: Array.isArray(parsed.memos) ? parsed.memos : [],
+          photos: Array.isArray(parsed.photos) ? parsed.photos : []
+        };
+      }
+    } catch (e) {}
+    var seeded = createSampleData();
+    try { localStorage.setItem(STORAGE_DATA, JSON.stringify(seeded)); } catch (e) {}
+    return seeded;
+  }
+
+  function persistData() {
+    try { localStorage.setItem(STORAGE_DATA, JSON.stringify(state.data)); } catch (e) {}
+  }
+
+  function sortEvents(list) {
+    return list.slice().sort(function (a, b) {
+      var ak = (a.date || '') + ' ' + (a.time || '') + ' ' + (a.title || '');
+      var bk = (b.date || '') + ' ' + (b.time || '') + ' ' + (b.title || '');
+      return ak < bk ? -1 : ak > bk ? 1 : 0;
+    });
+  }
+
+  function createSampleData() {
+    var today = todayStr();
+    var now = Date.now();
+    function plus(days) {
+      var d = new Date();
+      d.setDate(d.getDate() + days);
+      return dateToStr(d);
+    }
+    return {
+      events: [
+        {
+          id: 'sample_event_1', title: '우리 일기장 시작 ♥', date: today, time: '', colorTag: '일상',
+          memo: '초르핸일기장에 오신 걸 환영해요! 설정에서 샘플 데이터를 지울 수 있어요.', author: '초르', updatedAt: now, deleted: false
+        },
+        {
+          id: 'sample_event_2', title: '크리스마스 데이트', date: plus(2), time: '18:00', colorTag: '데이트',
+          memo: '예약한 레스토랑 잊지 않기! (샘플 일정이에요)', author: '핸', updatedAt: now, deleted: false
+        },
+        {
+          id: 'sample_event_3', title: '우리끼리 여행 ✈️', date: plus(9), time: '09:00', colorTag: '여행',
+          memo: '짐 싸기 체크리스트 확인하기 (샘플 일정이에요)', author: '초르', updatedAt: now, deleted: false
+        },
+        {
+          id: 'sample_event_4', title: '기념일 저녁 식사', date: plus(16), time: '19:00', colorTag: '기념일',
+          memo: '조용한 파스타집 예약하기 (샘플 일정이에요)', author: '핸', updatedAt: now, deleted: false
+        }
+      ],
+      memos: [
+        {
+          id: 'sample_memo_1', title: '장보기 체크리스트 🛒', body: '주말 데이트 전에 장보기! (샘플 메모예요)',
+          items: [
+            { id: 'sample_item_1', text: '우유', checked: false },
+            { id: 'sample_item_2', text: '계란', checked: true },
+            { id: 'sample_item_3', text: '딸기', checked: false },
+            { id: 'sample_item_4', text: '초콜릿', checked: false }
+          ],
+          checklistMode: true, pinned: true, author: '초르', updatedAt: now, deleted: false
+        },
+        {
+          id: 'sample_memo_2', title: '여행 준비물 메모',
+          body: '충전기, 보조배터리, 여권, 환전...\n샘플 메모예요. 자유롭게 수정하거나 삭제해도 돼요 ♥',
+          items: [], checklistMode: false, pinned: false, author: '핸', updatedAt: now - 1000, deleted: false
+        }
+      ],
+      photos: []
+    };
+  }
+
+  /* ---------------- DTO mapping (MUST mirror Android RemoteDtos.kt) ---------------- */
+  function eventToDto(e, coupleCode) {
+    return {
+      id: e.id, couple_code: coupleCode, title: e.title || '', event_date: e.date,
+      event_time: e.time || '', color_tag: e.colorTag || '일상', memo: e.memo || '',
+      author: e.author || '초르', updated_at: e.updatedAt || 0, deleted: !!e.deleted
+    };
+  }
+
+  function eventFromDto(d) {
+    return {
+      id: String(d.id), title: d.title || '', date: d.event_date || '', time: d.event_time || '',
+      colorTag: d.color_tag || '일상', memo: d.memo || '', author: d.author || '초르',
+      updatedAt: Number(d.updated_at) || 0, deleted: !!d.deleted
+    };
+  }
+
+  function memoToDto(m, coupleCode) {
+    return {
+      id: m.id, couple_code: coupleCode, title: m.title || '', body: m.body || '',
+      items_json: JSON.stringify(m.items || []), checklist_mode: !!m.checklistMode,
+      pinned: !!m.pinned, author: m.author || '초르', updated_at: m.updatedAt || 0, deleted: !!m.deleted
+    };
+  }
+
+  function memoFromDto(d) {
+    var items = [];
+    try {
+      var parsed = JSON.parse(d.items_json || '[]');
+      if (Array.isArray(parsed)) {
+        items = parsed.map(function (it) {
+          return { id: String(it.id || uid()), text: String(it.text || ''), checked: !!it.checked };
+        });
+      }
+    } catch (e) {
+      items = [];
+    }
+    return {
+      id: String(d.id), title: d.title || '', body: d.body || '', items: items,
+      checklistMode: !!d.checklist_mode, pinned: !!d.pinned, author: d.author || '초르',
+      updatedAt: Number(d.updated_at) || 0, deleted: !!d.deleted
+    };
+  }
+
+  function photoToDto(p, coupleCode) {
+    return {
+      id: p.id, couple_code: coupleCode, photo_date: p.date || '', caption: p.caption || '',
+      author: p.author || '초르', storage_path: p.storagePath || '',
+      width: Number(p.width) || 0, height: Number(p.height) || 0,
+      updated_at: p.updatedAt || 0, deleted: !!p.deleted
+    };
+  }
+
+  function photoFromDto(d) {
+    return {
+      id: String(d.id), date: d.photo_date || '', caption: d.caption || '', author: d.author || '초르',
+      localPath: '', storagePath: d.storage_path || '', uploaded: !!d.storage_path,
+      width: Number(d.width) || 0, height: Number(d.height) || 0,
+      updatedAt: Number(d.updated_at) || 0, deleted: !!d.deleted
+    };
+  }
+
+  /* ---------------- CRUD (local first, then auto-sync) ---------------- */
+  function saveEvent(originalId, event) {
+    var finalId = isSample(event.id) ? uid() : event.id;
+    var saved = {
+      id: finalId, title: event.title, date: event.date, time: event.time || '',
+      colorTag: event.colorTag || '일상', memo: event.memo || '', author: event.author || '초르',
+      updatedAt: Date.now(), deleted: false
+    };
+    state.data.events = sortEvents(
+      state.data.events.filter(function (e) { return e.id !== originalId && e.id !== finalId; }).concat([saved])
+    );
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function deleteEvent(id) {
+    if (isSample(id)) {
+      state.data.events = state.data.events.filter(function (e) { return e.id !== id; });
+    } else {
+      var now = Date.now();
+      state.data.events = state.data.events.map(function (e) {
+        return e.id === id ? Object.assign({}, e, { deleted: true, updatedAt: now }) : e;
+      });
+    }
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function saveMemo(originalId, memo) {
+    var finalId = isSample(memo.id) ? uid() : memo.id;
+    var saved = {
+      id: finalId, title: memo.title, body: memo.body || '', items: memo.items || [],
+      checklistMode: !!memo.checklistMode, pinned: !!memo.pinned, author: memo.author || '초르',
+      updatedAt: Date.now(), deleted: false
+    };
+    state.data.memos = state.data.memos
+      .filter(function (m) { return m.id !== originalId && m.id !== finalId; })
+      .concat([saved]);
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function deleteMemo(id) {
+    if (isSample(id)) {
+      state.data.memos = state.data.memos.filter(function (m) { return m.id !== id; });
+    } else {
+      var now = Date.now();
+      state.data.memos = state.data.memos.map(function (m) {
+        return m.id === id ? Object.assign({}, m, { deleted: true, updatedAt: now }) : m;
+      });
+    }
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function toggleMemoPin(id) {
+    var now = Date.now();
+    state.data.memos = state.data.memos.map(function (m) {
+      return m.id === id ? Object.assign({}, m, { pinned: !m.pinned, updatedAt: now }) : m;
+    });
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function toggleCheckItem(memoId, itemId) {
+    var now = Date.now();
+    state.data.memos = state.data.memos.map(function (m) {
+      if (m.id !== memoId) return m;
+      var items = (m.items || []).map(function (it) {
+        return it.id === itemId ? Object.assign({}, it, { checked: !it.checked }) : it;
+      });
+      return Object.assign({}, m, { items: items, updatedAt: now });
+    });
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function deletePhoto(id) {
+    if (isSample(id)) {
+      state.data.photos = state.data.photos.filter(function (p) { return p.id !== id; });
+    } else {
+      var now = Date.now();
+      state.data.photos = state.data.photos.map(function (p) {
+        return p.id === id ? Object.assign({}, p, { deleted: true, updatedAt: now }) : p;
+      });
+    }
+    if (state.localPhotoUrls[id]) {
+      try { URL.revokeObjectURL(state.localPhotoUrls[id]); } catch (e) {}
+      delete state.localPhotoUrls[id];
+    }
+    delete state.pendingPhotoBlobs[id];
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function updatePhotoMeta(photoId, date, caption, author) {
+    var now = Date.now();
+    state.data.photos = state.data.photos.map(function (p) {
+      return p.id === photoId ? Object.assign({}, p, { date: date, caption: caption, author: author, updatedAt: now }) : p;
+    });
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function clearSamples() {
+    state.data.events = state.data.events.filter(function (e) { return !isSample(e.id); });
+    state.data.memos = state.data.memos.filter(function (m) { return !isSample(m.id); });
+    state.data.photos = state.data.photos.filter(function (p) { return !isSample(p.id); });
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function clearAllData() {
+    var now = Date.now();
+    Object.keys(state.localPhotoUrls).forEach(function (id) {
+      try { URL.revokeObjectURL(state.localPhotoUrls[id]); } catch (e) {}
+    });
+    state.localPhotoUrls = {};
+    state.pendingPhotoBlobs = {};
+    state.data.events = state.data.events.filter(function (e) { return !isSample(e.id); })
+      .map(function (e) { return Object.assign({}, e, { deleted: true, updatedAt: now }); });
+    state.data.memos = state.data.memos.filter(function (m) { return !isSample(m.id); })
+      .map(function (m) { return Object.assign({}, m, { deleted: true, updatedAt: now }); });
+    state.data.photos = state.data.photos.filter(function (p) { return !isSample(p.id); })
+      .map(function (p) { return Object.assign({}, p, { deleted: true, updatedAt: now }); });
+    persistData();
+    renderAll();
+    scheduleSyncSoon();
+  }
+
+  function applySyncedData(events, memos, photos) {
+    var cur = state.data;
+    var sampleEvents = cur.events.filter(function (e) { return isSample(e.id); });
+    var sampleMemos = cur.memos.filter(function (m) { return isSample(m.id); });
+    var samplePhotos = cur.photos.filter(function (p) { return isSample(p.id); });
+    state.data = {
+      events: sortEvents(sampleEvents.concat(events.filter(function (e) { return !e.deleted; }))),
+      memos: sampleMemos.concat(memos.filter(function (m) { return !m.deleted; })),
+      photos: samplePhotos.concat(photos.filter(function (p) { return !p.deleted; }))
+    };
+    persistData();
+    renderAll();
+  }
+
+  /* ---------------- Supabase REST / Storage ---------------- */
+  function baseUrl() {
+    return (state.settings.supabaseUrl || '').trim().replace(/\/+$/, '');
+  }
+
+  function apiHeaders(extra) {
+    var key = state.settings.supabaseAnonKey;
+    var headers = { apikey: key, Authorization: 'Bearer ' + key };
+    if (extra) {
+      Object.keys(extra).forEach(function (k) { headers[k] = extra[k]; });
+    }
+    return headers;
+  }
+
+  async function apiFetch(table, coupleCode) {
+    var url = baseUrl() + '/rest/v1/' + table + '?select=*&couple_code=eq.' + encodeURIComponent(coupleCode);
+    var res = await fetch(url, { headers: apiHeaders(), cache: 'no-store' });
+    if (!res.ok) {
+      var t = await res.text();
+      throw new Error('Supabase ' + res.status + ': ' + t.slice(0, 180));
+    }
+    var text = await res.text();
+    if (!text) return [];
+    var json = JSON.parse(text);
+    return Array.isArray(json) ? json : [];
+  }
+
+  async function apiUpsert(table, rows) {
+    if (!rows || !rows.length) return;
+    var url = baseUrl() + '/rest/v1/' + table + '?on_conflict=id';
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: apiHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
+      body: JSON.stringify(rows)
+    });
+    if (!res.ok) {
+      var t = await res.text();
+      throw new Error('Supabase ' + res.status + ': ' + t.slice(0, 180));
+    }
+  }
+
+  async function uploadPhotoBlob(storagePath, blob) {
+    var url = baseUrl() + '/storage/v1/object/diary-photos/' + encodeURIComponent(storagePath);
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: apiHeaders({ 'x-upsert': 'true', 'Content-Type': 'image/jpeg' }),
+      body: blob
+    });
+    if (!res.ok) {
+      var t = await res.text();
+      throw new Error('Storage ' + res.status + ': ' + t.slice(0, 180));
+    }
+  }
+
+  function photoSrc(photo) {
+    if (state.localPhotoUrls[photo.id]) return state.localPhotoUrls[photo.id];
+    if (photo.storagePath && isConfigured()) {
+      return baseUrl() + '/storage/v1/object/public/diary-photos/' + encodeURIComponent(photo.storagePath);
+    }
+    return '';
+  }
+
+  function mergeById(localArr, remoteArr) {
+    var map = {};
+    localArr.forEach(function (item) { map[item.id] = item; });
+    remoteArr.forEach(function (item) {
+      var cur = map[item.id];
+      if (!cur || (Number(item.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) map[item.id] = item;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; });
+  }
+
+  /* ---------------- Sync engine (two-way, last-write-wins + tombstones) ---------------- */
+  function scheduleSyncSoon(delayMs) {
+    if (!isConfigured()) return;
+    clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(function () {
+      syncNow(false);
+    }, typeof delayMs === 'number' ? delayMs : 250);
+  }
+
+  function syncNow(showToastFlag) {
+    if (!isConfigured()) {
+      if (showToastFlag) showToast('Project URL · Anon Key · 방 코드를 먼저 입력해 주세요!');
+      return Promise.resolve(false);
+    }
+    syncQueued = true;
+    syncTail = syncTail.then(function () {
+      if (!syncQueued) return false;
+      syncQueued = false;
+      return runSync().then(function (ok) {
+        if (showToastFlag) showToast(ok ? (state.syncMessage || '동기화 완료 ♥') : (state.syncMessage || '동기화 실패'));
+        return ok;
+      });
+    }).catch(function () { return false; });
+    return syncTail;
+  }
+
+  async function runSync() {
+    if (!isConfigured()) return false;
+    if (state.syncing) return false;
+    state.syncing = true;
+    updateSyncUI();
+    try {
+      var code = state.settings.coupleCode;
+      var localEvents = state.data.events.filter(function (e) { return !isSample(e.id); });
+      var localMemos = state.data.memos.filter(function (m) { return !isSample(m.id); });
+      var localPhotos = state.data.photos.filter(function (p) { return !isSample(p.id); });
+
+      var remoteEvents = await apiFetch('events', code);
+      var remoteMemos = await apiFetch('memos', code);
+      var remotePhotos = await apiFetch('photos', code);
+
+      var remoteEventModels = remoteEvents.map(eventFromDto);
+      var remoteMemoModels = remoteMemos.map(memoFromDto);
+      var remotePhotoModels = remotePhotos.map(photoFromDto);
+
+      var mergedEvents = sortEvents(mergeById(localEvents, remoteEventModels));
+      var mergedMemos = mergeById(localMemos, remoteMemoModels);
+      var mergedPhotosRaw = mergeById(localPhotos, remotePhotoModels);
+
+      var localEventKeys = {};
+      localEvents.forEach(function (e) { localEventKeys[e.id + ':' + (e.updatedAt || 0)] = true; });
+      var localMemoKeys = {};
+      localMemos.forEach(function (m) { localMemoKeys[m.id + ':' + (m.updatedAt || 0)] = true; });
+      var localPhotoKeys = {};
+      localPhotos.forEach(function (p) { localPhotoKeys[p.id + ':' + (p.updatedAt || 0)] = true; });
+
+      var pulledEvents = mergedEvents.filter(function (e) { return !localEventKeys[e.id + ':' + (e.updatedAt || 0)]; }).length;
+      var pulledMemos = mergedMemos.filter(function (m) { return !localMemoKeys[m.id + ':' + (m.updatedAt || 0)]; }).length;
+
+      // Upload pending photo blobs first, then push metadata
+      var finalPhotos = [];
+      var remotePhotoById = {};
+      remotePhotoModels.forEach(function (p) { remotePhotoById[p.id] = p; });
+      for (var i = 0; i < mergedPhotosRaw.length; i++) {
+        var base = mergedPhotosRaw[i];
+        var photo = Object.assign({}, base);
+        if (!photo.storagePath) photo.storagePath = photo.id + '.jpg';
+        var blob = state.pendingPhotoBlobs[photo.id];
+        var remoteMeta = remotePhotoById[photo.id];
+        if (!photo.deleted && blob && (!photo.uploaded || !remoteMeta)) {
+          await uploadPhotoBlob(photo.storagePath, blob);
+          photo.uploaded = true;
+          delete state.pendingPhotoBlobs[photo.id];
+        } else if (!photo.deleted && !photo.uploaded && remoteMeta && remoteMeta.storage_path === photo.storagePath && !remoteMeta.deleted) {
+          photo.uploaded = true;
+        }
+        finalPhotos.push(photo);
+      }
+
+      var pulledPhotos = finalPhotos.filter(function (p) { return !localPhotoKeys[p.id + ':' + (p.updatedAt || 0)]; }).length;
+
+      await apiUpsert('events', mergedEvents.map(function (e) { return eventToDto(e, code); }));
+      await apiUpsert('memos', mergedMemos.map(function (m) { return memoToDto(m, code); }));
+      await apiUpsert('photos', finalPhotos.map(function (p) { return photoToDto(p, code); }));
+
+      applySyncedData(mergedEvents, mergedMemos, finalPhotos);
+
+      var now = Date.now();
+      state.settings.lastSyncAt = now;
+      persistSettings();
+      var pulledTotal = pulledEvents + pulledMemos + pulledPhotos;
+      state.syncMessage = pulledTotal > 0
+        ? ('동기화 완료 ♥ (새로 받은 항목 ' + pulledTotal + '개)')
+        : '동기화 완료 ♥ (최신 상태예요)';
+      return true;
+    } catch (err) {
+      state.syncMessage = '동기화 실패: ' + (err && err.message ? err.message : '네트워크를 확인해 주세요');
+      return false;
+    } finally {
+      state.syncing = false;
+      updateSyncUI();
+      updateRealtimeUI();
+    }
+  }
+
+  /* ---------------- Supabase Realtime (Phoenix v1.0.0 over WebSocket) ---------------- */
+  function buildWsUrl() {
+    var raw = (state.settings.supabaseUrl || '').trim().replace(/\/+$/, '');
+    if (!raw) return '';
+    var wsBase;
+    if (raw.indexOf('https://') === 0) wsBase = 'wss://' + raw.slice('https://'.length);
+    else if (raw.indexOf('http://') === 0) wsBase = 'ws://' + raw.slice('http://'.length);
+    else if (raw.indexOf('wss://') === 0 || raw.indexOf('ws://') === 0) wsBase = raw;
+    else wsBase = 'wss://' + raw;
+    return wsBase + '/realtime/v1/websocket?apikey=' + encodeURIComponent(state.settings.supabaseAnonKey) + '&vsn=1.0.0';
+  }
+
+  function setRealtimeStatus(status) {
+    if (state.realtimeStatus === status) return;
+    state.realtimeStatus = status;
+    updateRealtimeUI();
+  }
+
+  function startRealtime() {
+    if (!isConfigured()) {
+      stopRealtime();
+      return;
+    }
+    if (realtime.ws && (realtime.ws.readyState === 0 || realtime.ws.readyState === 1)) return;
+    realtime.shouldRun = true;
+    connectRealtime();
+  }
+
+  function stopRealtime() {
+    realtime.shouldRun = false;
+    clearTimeout(realtime.reconnectTimer);
+    clearInterval(realtime.heartbeatTimer);
+    realtime.reconnectTimer = null;
+    realtime.heartbeatTimer = null;
+    if (realtime.ws) {
+      var old = realtime.ws;
+      realtime.ws = null;
+      try {
+        old.onopen = null;
+        old.onmessage = null;
+        old.onclose = null;
+        old.onerror = null;
+        old.close(1000, 'bye');
+      } catch (e) {}
+    }
+    setRealtimeStatus('disconnected');
+  }
+
+  function connectRealtime() {
+    if (!isConfigured()) return;
+    var url = buildWsUrl();
+    if (!url) return;
+    setRealtimeStatus('connecting');
+    var ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      scheduleReconnect();
+      return;
+    }
+    realtime.ws = ws;
+    var hbRef = 0;
+
+    ws.onopen = function () {
+      if (realtime.ws !== ws) {
+        try { ws.close(1000, 'replaced'); } catch (e) {}
+        return;
+      }
+      realtime.reconnectAttempt = 0;
+      TABLES.forEach(function (table) {
+        try {
+          ws.send(JSON.stringify({
+            topic: 'realtime:public:' + table,
+            event: 'phx_join',
+            payload: {
+              config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: '' },
+                postgres_changes: [{ event: '*', schema: 'public', table: table }],
+                private: false
+              },
+              access_token: state.settings.supabaseAnonKey
+            },
+            ref: 'join_' + table + '_' + Date.now()
+          }));
+        } catch (e) {}
+      });
+      setRealtimeStatus('connected');
+      clearInterval(realtime.heartbeatTimer);
+      realtime.heartbeatTimer = setInterval(function () {
+        if (realtime.ws === ws && ws.readyState === 1) {
+          hbRef += 1;
+          try {
+            ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb_' + hbRef }));
+          } catch (e) {}
+        }
+      }, 25000);
+    };
+
+    ws.onmessage = function (evt) {
+      handleRealtimeMessage(evt.data);
+    };
+
+    ws.onclose = function () {
+      if (realtime.ws !== ws) return;
+      realtime.ws = null;
+      clearInterval(realtime.heartbeatTimer);
+      if (realtime.shouldRun) {
+        scheduleReconnect();
+      } else {
+        setRealtimeStatus('disconnected');
+      }
+    };
+
+    ws.onerror = function () {
+      try { ws.close(); } catch (e) {}
+    };
+  }
+
+  function scheduleReconnect() {
+    if (!realtime.shouldRun) return;
+    setRealtimeStatus('connecting');
+    var attempt = Math.min(realtime.reconnectAttempt, 5);
+    realtime.reconnectAttempt = Math.min(realtime.reconnectAttempt + 1, 6);
+    var waitMs = Math.min(30000, 1000 * Math.pow(2, attempt));
+    clearTimeout(realtime.reconnectTimer);
+    realtime.reconnectTimer = setTimeout(function () {
+      if (realtime.shouldRun) connectRealtime();
+    }, waitMs);
+  }
+
+  function handleRealtimeMessage(raw) {
+    var msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch (e) {
+      return;
+    }
+    if (!msg || !msg.event) return;
+    if (msg.event === 'postgres_changes') {
+      var data = msg.payload && msg.payload.data;
+      if (!data || TABLES.indexOf(data.table) === -1) return;
+      var code = state.settings.coupleCode;
+      var newCode = data.new && data.new.couple_code;
+      var oldCode = data.old && data.old.couple_code;
+      var matchNew = !newCode || newCode === code;
+      var matchOld = !oldCode || oldCode === code;
+      if (matchNew && matchOld) scheduleSyncSoon(400);
+    } else if (msg.event === 'phx_error' || msg.event === 'phx_close') {
+      if (typeof msg.topic === 'string' && msg.topic.indexOf('realtime:') === 0) {
+        try {
+          if (realtime.ws) realtime.ws.close(4000, 'channel error');
+        } catch (e) {}
+      }
+    }
+  }
+
+  /* ---------------- UI: header / status ---------------- */
+  function updateRealtimeUI() {
+    var badge = byId('live-badge');
+    var pill = byId('realtime-pill');
+    var nb = byId('nick-badge');
+    var configured = isConfigured();
+    var status = state.realtimeStatus;
+    var pillText;
+    var pillCls;
+    if (!configured) {
+      pillText = '로컬 모드 (이 기기에만 저장)';
+      pillCls = '';
+    } else if (status === 'connected') {
+      pillText = '실시간 연결됨 ●';
+      pillCls = 'connected';
+    } else if (status === 'connecting') {
+      pillText = '연결 중... ●';
+      pillCls = 'connecting';
+    } else {
+      pillText = '연결 끊김 ● (다시 연결 중...)';
+      pillCls = 'disconnected';
+    }
+    if (pill) {
+      pill.textContent = pillText;
+      pill.className = 'status-pill' + (pillCls ? ' ' + pillCls : '');
+    }
+    if (badge) {
+      if (!configured) {
+        badge.classList.add('hidden');
+      } else {
+        badge.classList.remove('hidden');
+        if (status === 'connected') {
+          badge.textContent = '실시간 연결됨 ●';
+          badge.className = 'live-badge';
+        } else if (status === 'connecting') {
+          badge.textContent = '연결 중... ●';
+          badge.className = 'live-badge connecting';
+        } else {
+          badge.textContent = '연결 끊김 ●';
+          badge.className = 'live-badge offline';
+        }
+      }
+    }
+    if (nb) nb.textContent = '♥ ' + (state.settings.myNickname || '초르');
+  }
+
+  function updateSyncUI() {
+    var msgEl = byId('sync-message');
+    var lastEl = byId('last-sync');
+    var btn = byId('sync-now-btn');
+    if (msgEl) msgEl.textContent = state.syncMessage || '';
+    if (lastEl) {
+      lastEl.textContent = state.settings.lastSyncAt
+        ? ('마지막 동기화: ' + fmtTimestamp(state.settings.lastSyncAt))
+        : '아직 동기화한 적이 없어요';
+    }
+    if (btn) {
+      btn.disabled = state.syncing || !isConfigured();
+      btn.textContent = state.syncing ? '동기화 중...' : '지금 동기화';
+    }
+  }
+
+  /* ---------------- UI: calendar ---------------- */
+  function renderDdayStrip() {
+    var el = byId('dday-strip');
+    if (!el) return;
+    var today = todayStr();
+    var upcoming = state.data.events.filter(function (e) { return !e.deleted && e.date >= today; })
+      .sort(function (a, b) {
+        var ak = (a.date || '') + (a.time || '');
+        var bk = (b.date || '') + (b.time || '');
+        return ak < bk ? -1 : ak > bk ? 1 : 0;
+      })
+      .slice(0, 5);
+    if (!upcoming.length) {
+      el.innerHTML = '';
+      return;
+    }
+    var chips = upcoming.map(function (e) {
+      var c = TAG_COLORS[e.colorTag] || TAG_COLORS['일상'];
+      var diff = daysBetween(today, e.date);
+      var label = diff <= 0 ? 'D-DAY' : ('D-' + diff);
+      return '<button type="button" class="dday-chip" data-date="' + esc(e.date) + '" style="background:' + c[1] + ';">' +
+        '<b style="color:' + c[0] + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
+    }).join('');
+    el.innerHTML = '<p class="dday-title">다가오는 일정 ♥</p><div class="dday-row">' + chips + '</div>';
+  }
+
+  function renderEventCard(e) {
+    var c = TAG_COLORS[e.colorTag] || TAG_COLORS['일상'];
+    return '<div class="event-card" style="--bar-color:' + c[0] + ';">' +
+      '<div class="event-meta-row">' +
+        '<span class="tag-badge" style="background:' + c[1] + ';color:' + c[0] + ';">' + c[2] + ' ' + esc(e.colorTag) + '</span>' +
+        (e.time ? '<span class="event-time">🕒 ' + esc(e.time) + '</span>' : '') +
+        '<span style="flex:1;"></span>' +
+        (isSample(e.id) ? '<span class="sample-badge">샘플</span>' : '') +
+        '<span class="author-badge">♥ ' + esc(e.author) + '</span>' +
+      '</div>' +
+      '<p class="event-title">' + esc(e.title) + '</p>' +
+      (e.memo ? '<p class="event-memo">' + esc(e.memo) + '</p>' : '') +
+      '<div class="card-actions">' +
+        '<button type="button" class="btn ghost" data-action="edit-event" data-id="' + esc(e.id) + '">수정</button>' +
+        '<button type="button" class="btn ghost danger" data-action="delete-event" data-id="' + esc(e.id) + '">삭제</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderCalendar() {
+    renderDdayStrip();
+    var titleEl = byId('cal-today');
+    if (titleEl) titleEl.textContent = state.calYear + '년 ' + (state.calMonth + 1) + '월';
+    var grid = byId('calendar-grid');
+    if (!grid) return;
+
+    var activeEvents = state.data.events.filter(function (e) { return !e.deleted; });
+    var byDate = {};
+    activeEvents.forEach(function (e) {
+      if (!byDate[e.date]) byDate[e.date] = [];
+      byDate[e.date].push(e);
+    });
+
+    var today = todayStr();
+    var first = new Date(state.calYear, state.calMonth, 1);
+    var startOffset = first.getDay();
+    var cells = [];
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(state.calYear, state.calMonth, 1 - startOffset + i);
+      var ds = dateToStr(d);
+      var dim = d.getMonth() !== state.calMonth || d.getFullYear() !== state.calYear;
+      var dayEvents = dim ? [] : (byDate[ds] || []);
+      var cls = ['cal-cell'];
+      var dow = d.getDay();
+      if (dow === 0) cls.push('sun');
+      if (dow === 6) cls.push('sat');
+      if (dim) cls.push('dim');
+      if (ds === today) cls.push('today');
+      if (ds === state.selectedDate) cls.push('selected');
+      var dots = dayEvents.slice(0, 3).map(function (e) {
+        return '<span class="cal-dot" style="background:' + tagColor(e.colorTag) + ';"></span>';
+      }).join('');
+      cells.push('<button type="button" class="' + cls.join(' ') + '" data-date="' + ds + '">' +
+        '<span class="cal-day-num">' + d.getDate() + '</span>' +
+        '<span class="cal-dots">' + dots + '</span></button>');
+    }
+    grid.innerHTML = cells.join('');
+
+    var selTitle = byId('selected-date-title');
+    var selSub = byId('selected-date-sub');
+    var listEl = byId('event-list');
+    var selDate = parseDateStr(state.selectedDate);
+    if (selTitle && selDate) {
+      selTitle.textContent = (selDate.getMonth() + 1) + '월 ' + selDate.getDate() + '일 ' + weekdayKo(state.selectedDate);
+    }
+    if (selSub) selSub.textContent = state.selectedDate === today ? '오늘의 일정 ♥' : '이 날의 일정';
+    var selEvents = (byDate[state.selectedDate] || []).slice().sort(function (a, b) {
+      var at = a.time || '';
+      var bt = b.time || '';
+      return at < bt ? -1 : at > bt ? 1 : 0;
+    });
+    if (listEl) {
+      if (!selEvents.length) {
+        listEl.innerHTML = '<div class="empty-card"><span class="emoji">♡</span>이 날은 아직 일정이 없어요.<br />소소한 약속도 좋아요 ♡</div>';
+      } else {
+        listEl.innerHTML = selEvents.map(renderEventCard).join('');
+      }
+    }
+  }
+
+  /* ---------------- UI: memos ---------------- */
+  function renderMemos() {
+    var list = byId('memo-list');
+    if (!list) return;
+    var memos = state.data.memos.filter(function (m) { return !m.deleted; }).slice().sort(function (a, b) {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    if (!memos.length) {
+      list.innerHTML = '<div class="empty-card"><span class="emoji">♡</span>아직 메모가 없어요.<br />첫 메모를 남겨 보세요 ♡</div>';
+      return;
+    }
+    list.innerHTML = memos.map(function (m) {
+      var checklistHtml = '';
+      if (m.checklistMode && m.items && m.items.length) {
+        checklistHtml = '<div style="margin-top:6px;">' + m.items.map(function (it) {
+          return '<label class="check-item' + (it.checked ? ' done' : '') + '">' +
+            '<input type="checkbox" data-memo-id="' + esc(m.id) + '" data-item-id="' + esc(it.id) + '"' + (it.checked ? ' checked' : '') + ' />' +
+            '<span class="check-text">' + esc(it.text) + '</span>' +
+          '</label>';
+        }).join('') + '</div>';
+      }
+      var stamp = fmtTimestamp(m.updatedAt);
+      return '<div class="memo-card' + (m.pinned ? ' pinned' : '') + '">' +
+        '<div class="memo-title-row">' + (m.pinned ? '<span>⭐</span>' : '') + '<span class="memo-title">' + esc(m.title || '제목 없는 메모') + '</span></div>' +
+        '<div class="memo-badges">' +
+          (m.checklistMode ? '<span class="checklist-badge">☑ 체크리스트</span>' : '') +
+          (isSample(m.id) ? '<span class="sample-badge">샘플</span>' : '') +
+          '<span class="author-badge">♥ ' + esc(m.author) + '</span>' +
+          '<span class="spacer"></span>' +
+          (stamp ? '<span class="memo-stamp">' + esc(stamp) + '</span>' : '') +
+        '</div>' +
+        (m.body ? '<p class="memo-body">' + esc(m.body) + '</p>' : '') +
+        checklistHtml +
+        '<div class="card-actions">' +
+          '<button type="button" class="btn ghost" data-action="pin-memo" data-id="' + esc(m.id) + '">' + (m.pinned ? '고정 해제' : '고정') + '</button>' +
+          '<button type="button" class="btn ghost" data-action="edit-memo" data-id="' + esc(m.id) + '">수정</button>' +
+          '<button type="button" class="btn ghost danger" data-action="delete-memo" data-id="' + esc(m.id) + '">삭제</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ---------------- UI: photos ---------------- */
+  function renderPhotos() {
+    var feed = byId('photo-feed');
+    if (!feed) return;
+    var photos = state.data.photos.filter(function (p) { return !p.deleted; }).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    if (!photos.length) {
+      feed.innerHTML = '<div class="empty-card"><span class="emoji">📷</span>아직 사진이 없어요.<br />첫 추억을 남겨 보세요 ♡</div>';
+      return;
+    }
+    var groups = new Map();
+    photos.forEach(function (p) {
+      if (!groups.has(p.date)) groups.set(p.date, []);
+      groups.get(p.date).push(p);
+    });
+    var html = '';
+    groups.forEach(function (list, dateStr) {
+      html += '<div class="photo-date-title">' + esc(fmtDateKo(dateStr)) + '</div><div class="photo-grid">';
+      list.forEach(function (p) {
+        var src = photoSrc(p);
+        html += '<div class="polaroid" data-photo-id="' + esc(p.id) + '">' +
+          '<div class="polaroid-img-wrap">' + (src ? '<img src="' + esc(src) + '" alt="' + esc(p.caption || '사진') + '" loading="lazy" />' : '') + '</div>' +
+          (p.caption ? '<p class="polaroid-caption">' + esc(p.caption) + '</p>' : '') +
+          '<div class="polaroid-footer">' +
+            '<span class="author-badge">♥ ' + esc(p.author) + '</span>' +
+            '<button type="button" class="icon-x" data-photo-delete="' + esc(p.id) + '" aria-label="사진 삭제">✕</button>' +
+          '</div>' +
+        '</div>';
+      });
+      html += '</div>';
+    });
+    feed.innerHTML = html;
+  }
+
+  function renderSettings(fillInputs) {
+    var s = state.settings;
+    var inpUrl = byId('inp-url');
+    var inpKey = byId('inp-key');
+    var inpCouple = byId('inp-couple');
+    if (fillInputs) {
+      if (inpUrl && document.activeElement !== inpUrl) inpUrl.value = s.supabaseUrl || '';
+      if (inpKey && document.activeElement !== inpKey) inpKey.value = s.supabaseAnonKey || '';
+      if (inpCouple && document.activeElement !== inpCouple) inpCouple.value = s.coupleCode || DEFAULT_COUPLE;
+    }
+    var chips = byId('nickname-chips');
+    if (chips) {
+      chips.innerHTML = AUTHOR_NAMES.map(function (name) {
+        var sel = s.myNickname === name;
+        var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+        return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-nick="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
+      }).join('');
+    }
+    updateRealtimeUI();
+    updateSyncUI();
+  }
+
+  function renderAll() {
+    renderCalendar();
+    renderMemos();
+    renderPhotos();
+    renderSettings(false);
+  }
+
+  /* ---------------- Modal helpers ---------------- */
+  function closeModal() {
+    var root = byId('modal-root');
+    if (root) root.innerHTML = '';
+  }
+
+  function openModal(html, onDismiss) {
+    var root = byId('modal-root');
+    root.innerHTML = '<div class="modal-overlay" id="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true">' + html + '</div></div>';
+    var overlay = byId('modal-overlay');
+    var dismiss = typeof onDismiss === 'function' ? onDismiss : closeModal;
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) dismiss();
+    });
+    return dismiss;
+  }
+
+  function openConfirm(opts) {
+    openModal(
+      '<h2 class="modal-title">' + esc(opts.title) + '</h2>' +
+      '<p class="muted" style="font-size:13px;line-height:1.55;">' + esc(opts.message) + '</p>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="btn ghost" id="confirm-cancel">취소</button>' +
+        '<button type="button" class="btn ghost danger" id="confirm-ok" style="font-weight:800;">' + esc(opts.confirmLabel || '삭제') + '</button>' +
+      '</div>'
+    );
+    byId('confirm-cancel').addEventListener('click', closeModal);
+    byId('confirm-ok').addEventListener('click', function () {
+      closeModal();
+      if (typeof opts.onConfirm === 'function') opts.onConfirm();
+    });
+  }
+
+  /* ---------------- Event editor modal ---------------- */
+  function openEventModal(existing) {
+    var isEdit = !!existing;
+    var ev = existing
+      ? Object.assign({}, existing)
+      : {
+          id: uid(), title: '', date: state.selectedDate || todayStr(), time: '',
+          colorTag: '데이트', memo: '', author: state.settings.myNickname || '초르'
+        };
+    var tagButtons = COLOR_TAGS.map(function (tag) {
+      var c = TAG_COLORS[tag];
+      var sel = ev.colorTag === tag;
+      var style = sel ? 'background:' + c[1] + ';color:' + c[0] + ';border-color:' + c[0] + ';' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-tag="' + esc(tag) + '" style="' + style + '">' + c[2] + ' ' + esc(tag) + '</button>';
+    }).join('');
+    var authorButtons = AUTHOR_NAMES.map(function (name) {
+      var sel = ev.author === name;
+      var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-author="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
+    }).join('');
+
+    openModal(
+      '<h2 class="modal-title">' + (isEdit ? '일정 수정 ♥' : '일정 추가 ♥') + '</h2>' +
+      '<div class="modal-form">' +
+        '<input id="ev-title" class="text-input" placeholder="제목" value="' + esc(ev.title) + '" />' +
+        '<div class="form-row">' +
+          '<input id="ev-date" class="text-input" placeholder="YYYY-MM-DD" inputmode="numeric" value="' + esc(ev.date) + '" />' +
+          '<input id="ev-time" class="text-input" placeholder="HH:mm (선택)" value="' + esc(ev.time) + '" />' +
+        '</div>' +
+        '<div><p class="muted small">컬러 태그</p><div class="chip-row" id="ev-tags">' + tagButtons + '</div></div>' +
+        '<div><p class="muted small">작성자</p><div class="chip-row" id="ev-authors">' + authorButtons + '</div></div>' +
+        '<textarea id="ev-memo" class="textarea-input" placeholder="메모 (선택)">' + esc(ev.memo) + '</textarea>' +
+        '<p id="ev-error" class="small" style="color:#D9534F;"></p>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="btn ghost" id="ev-cancel">취소</button>' +
+        '<button type="button" class="btn primary pill" id="ev-save">저장</button>' +
+      '</div>'
+    );
+
+    var draft = Object.assign({}, ev);
+    var tagsEl = byId('ev-tags');
+    var authorsEl = byId('ev-authors');
+
+    tagsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-tag]');
+      if (!btn) return;
+      draft.colorTag = btn.getAttribute('data-tag');
+      Array.prototype.forEach.call(tagsEl.children, function (b) {
+        var t = b.getAttribute('data-tag');
+        var c = TAG_COLORS[t];
+        var sel = t === draft.colorTag;
+        b.className = 'choice-chip' + (sel ? ' selected' : '');
+        b.style.cssText = sel ? ('background:' + c[1] + ';color:' + c[0] + ';border-color:' + c[0] + ';') : '';
+      });
+    });
+
+    authorsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-author]');
+      if (!btn) return;
+      draft.author = btn.getAttribute('data-author');
+      Array.prototype.forEach.call(authorsEl.children, function (b) {
+        var sel = b.getAttribute('data-author') === draft.author;
+        b.className = 'choice-chip' + (sel ? ' selected' : '');
+        b.style.cssText = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      });
+    });
+
+    byId('ev-cancel').addEventListener('click', closeModal);
+    byId('ev-save').addEventListener('click', function () {
+      var title = byId('ev-title').value.trim();
+      var dateStr = byId('ev-date').value.trim();
+      var timeStr = byId('ev-time').value.trim();
+      var memo = byId('ev-memo').value.trim();
+      var errEl = byId('ev-error');
+      var parsed = parseDateStr(dateStr);
+      var timeOk = !timeStr || /^([01]?\d|2[0-3]):[0-5]\d$/.test(timeStr);
+      if (!title) { errEl.textContent = '제목을 입력해 주세요 ♡'; return; }
+      if (!parsed) { errEl.textContent = '날짜를 YYYY-MM-DD 형식으로 입력해 주세요 (예: 2026-12-25)'; return; }
+      if (!timeOk) { errEl.textContent = '시간은 HH:mm 형식으로 입력해 주세요 (예: 18:00)'; return; }
+      var normalizedTime = '';
+      if (timeStr) {
+        var parts = timeStr.split(':');
+        normalizedTime = pad2(parseInt(parts[0], 10)) + ':' + parts[1];
+      }
+      saveEvent(isEdit ? existing.id : null, {
+        id: draft.id, title: title, date: dateToStr(parsed), time: normalizedTime,
+        colorTag: draft.colorTag, memo: memo, author: draft.author
+      });
+      closeModal();
+    });
+  }
+
+  /* ---------------- Memo editor modal ---------------- */
+  function openMemoModal(existing) {
+    var isEdit = !!existing;
+    var memo = existing
+      ? Object.assign({}, existing, { items: (existing.items || []).map(function (it) { return Object.assign({}, it); }) })
+      : { id: uid(), title: '', body: '', items: [], checklistMode: false, pinned: false, author: state.settings.myNickname || '초르' };
+    var draftItems = memo.items.slice();
+    var authorButtons = AUTHOR_NAMES.map(function (name) {
+      var sel = memo.author === name;
+      var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-author="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
+    }).join('');
+
+    openModal(
+      '<h2 class="modal-title">' + (isEdit ? '메모 수정 ♥' : '새 메모 ♥') + '</h2>' +
+      '<div class="modal-form">' +
+        '<input id="memo-title" class="text-input" placeholder="제목" value="' + esc(memo.title) + '" />' +
+        '<textarea id="memo-body" class="textarea-input" placeholder="내용 (선택)">' + esc(memo.body) + '</textarea>' +
+        '<label class="switch-row"><span>☑ 체크리스트 모드</span><input type="checkbox" id="memo-checklist"' + (memo.checklistMode ? ' checked' : '') + ' /></label>' +
+        '<div id="memo-items-wrap" class="' + (memo.checklistMode ? '' : 'hidden') + '">' +
+          '<div id="memo-items"></div>' +
+          '<button type="button" class="btn ghost" id="memo-add-item" style="margin-top:4px;">＋ 항목 추가</button>' +
+        '</div>' +
+        '<label class="switch-row"><span>📌 상단에 고정</span><input type="checkbox" id="memo-pinned"' + (memo.pinned ? ' checked' : '') + ' /></label>' +
+        '<div><p class="muted small">작성자</p><div class="chip-row" id="memo-authors">' + authorButtons + '</div></div>' +
+        '<p id="memo-error" class="small" style="color:#D9534F;"></p>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="btn ghost" id="memo-cancel">취소</button>' +
+        '<button type="button" class="btn primary pill" id="memo-save">저장</button>' +
+      '</div>'
+    );
+
+    var authorDraft = memo.author;
+    var authorsEl = byId('memo-authors');
+    authorsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-author]');
+      if (!btn) return;
+      authorDraft = btn.getAttribute('data-author');
+      Array.prototype.forEach.call(authorsEl.children, function (b) {
+        var sel = b.getAttribute('data-author') === authorDraft;
+        b.className = 'choice-chip' + (sel ? ' selected' : '');
+        b.style.cssText = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      });
+    });
+
+    function renderItemsEditor() {
+      var wrap = byId('memo-items');
+      if (!wrap) return;
+      if (!draftItems.length) {
+        wrap.innerHTML = '<p class="muted small">항목을 추가해 보세요 ♡</p>';
+        return;
+      }
+      wrap.innerHTML = draftItems.map(function (it, idx) {
+        return '<div class="checklist-editor-row">' +
+          '<input type="checkbox" data-idx="' + idx + '" data-role="check"' + (it.checked ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:#F06292;flex:0 0 auto;" />' +
+          '<input type="text" class="text-input" data-idx="' + idx + '" data-role="text" placeholder="항목" value="' + esc(it.text) + '" />' +
+          '<button type="button" class="icon-x" data-idx="' + idx + '" data-role="remove">✕</button>' +
+        '</div>';
+      }).join('');
+    }
+
+    renderItemsEditor();
+
+    byId('memo-checklist').addEventListener('change', function (e) {
+      var wrap = byId('memo-items-wrap');
+      if (e.target.checked) {
+        wrap.classList.remove('hidden');
+        if (!draftItems.length) {
+          draftItems.push({ id: uid(), text: '', checked: false });
+          renderItemsEditor();
+        }
+      } else {
+        wrap.classList.add('hidden');
+      }
+    });
+
+    byId('memo-add-item').addEventListener('click', function () {
+      draftItems.push({ id: uid(), text: '', checked: false });
+      renderItemsEditor();
+    });
+
+    var itemsWrap = byId('memo-items');
+    itemsWrap.addEventListener('input', function (e) {
+      var role = e.target.getAttribute('data-role');
+      var idx = parseInt(e.target.getAttribute('data-idx'), 10);
+      if (role === 'text' && !isNaN(idx) && draftItems[idx]) {
+        draftItems[idx].text = e.target.value;
+      }
+    });
+    itemsWrap.addEventListener('change', function (e) {
+      var role = e.target.getAttribute('data-role');
+      var idx = parseInt(e.target.getAttribute('data-idx'), 10);
+      if (role === 'check' && !isNaN(idx) && draftItems[idx]) {
+        draftItems[idx].checked = e.target.checked;
+      }
+    });
+    itemsWrap.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-role="remove"]');
+      if (!btn) return;
+      var idx = parseInt(btn.getAttribute('data-idx'), 10);
+      if (!isNaN(idx)) {
+        draftItems.splice(idx, 1);
+        renderItemsEditor();
+      }
+    });
+
+    byId('memo-cancel').addEventListener('click', closeModal);
+    byId('memo-save').addEventListener('click', function () {
+      var title = byId('memo-title').value.trim();
+      var body = byId('memo-body').value.trim();
+      var checklistMode = byId('memo-checklist').checked;
+      var pinned = byId('memo-pinned').checked;
+      var errEl = byId('memo-error');
+      if (!title) {
+        errEl.textContent = '제목을 입력해 주세요 ♡';
+        return;
+      }
+      var cleanedItems = [];
+      if (checklistMode) {
+        cleanedItems = draftItems
+          .map(function (it) { return { id: it.id || uid(), text: String(it.text || '').trim(), checked: !!it.checked }; })
+          .filter(function (it) { return it.text.length > 0; });
+      }
+      saveMemo(isEdit ? existing.id : null, {
+        id: memo.id, title: title, body: body, items: cleanedItems,
+        checklistMode: checklistMode, pinned: pinned, author: authorDraft
+      });
+      closeModal();
+    });
+  }
+
+  /* ---------------- Photo modals + compression ---------------- */
+  function openPhotoMetaModal(opts) {
+    var authorButtons = AUTHOR_NAMES.map(function (name) {
+      var sel = opts.initialAuthor === name;
+      var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-author="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
+    }).join('');
+    var dismiss = function () {
+      closeModal();
+      if (typeof opts.onCancel === 'function') opts.onCancel();
+    };
+    openModal(
+      '<h2 class="modal-title">' + esc(opts.title) + '</h2>' +
+      '<div class="modal-form">' +
+        (opts.previewUrl ? '<img class="modal-preview-img" src="' + esc(opts.previewUrl) + '" alt="미리보기" />' : '') +
+        '<input id="ph-date" class="text-input" placeholder="YYYY-MM-DD" inputmode="numeric" value="' + esc(opts.initialDate) + '" />' +
+        '<textarea id="ph-caption" class="textarea-input" style="min-height:64px;" placeholder="사진 설명 (선택)">' + esc(opts.initialCaption) + '</textarea>' +
+        '<div><p class="muted small">작성자</p><div class="chip-row" id="ph-authors">' + authorButtons + '</div></div>' +
+        '<p id="ph-error" class="small" style="color:#D9534F;"></p>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="btn ghost" id="ph-cancel">취소</button>' +
+        '<button type="button" class="btn primary pill" id="ph-save">' + esc(opts.confirmLabel || '저장') + '</button>' +
+      '</div>',
+      dismiss
+    );
+    var authorDraft = opts.initialAuthor;
+    var authorsEl = byId('ph-authors');
+    authorsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-author]');
+      if (!btn) return;
+      authorDraft = btn.getAttribute('data-author');
+      Array.prototype.forEach.call(authorsEl.children, function (b) {
+        var sel = b.getAttribute('data-author') === authorDraft;
+        b.className = 'choice-chip' + (sel ? ' selected' : '');
+        b.style.cssText = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      });
+    });
+    byId('ph-cancel').addEventListener('click', dismiss);
+    byId('ph-save').addEventListener('click', function () {
+      var parsed = parseDateStr(byId('ph-date').value);
+      if (!parsed) {
+        byId('ph-error').textContent = '날짜를 YYYY-MM-DD 형식으로 입력해 주세요 (예: 2026-12-25)';
+        return;
+      }
+      var caption = byId('ph-caption').value.trim();
+      var dateStr = dateToStr(parsed);
+      closeModal();
+      if (typeof opts.onConfirm === 'function') opts.onConfirm(dateStr, caption, authorDraft);
+    });
+  }
+
+  function openPhotoEditModal(photo) {
+    openPhotoMetaModal({
+      title: '사진 정보 수정 ♥',
+      previewUrl: '',
+      initialDate: photo.date,
+      initialCaption: photo.caption || '',
+      initialAuthor: photo.author || state.settings.myNickname || '초르',
+      confirmLabel: '저장',
+      onCancel: function () {},
+      onConfirm: function (date, caption, author) {
+        updatePhotoMeta(photo.id, date, caption, author);
+      }
+    });
+  }
+
+  function openPhotoViewer(photo) {
+    var root = byId('modal-root');
+    var src = photoSrc(photo);
+    root.innerHTML = '<div class="viewer-overlay" id="viewer-overlay">' +
+      '<div class="viewer-close-row"><button type="button" class="icon-btn" id="viewer-close" aria-label="닫기">✕</button></div>' +
+      (src ? '<img class="viewer-img" src="' + esc(src) + '" alt="' + esc(photo.caption || '사진') + '" />' : '<div class="viewer-img"></div>') +
+      '<div class="viewer-meta">' +
+        '<p class="muted small">' + esc(fmtDateKo(photo.date)) + '</p>' +
+        (photo.caption ? '<p class="viewer-caption">' + esc(photo.caption) + '</p>' : '') +
+        '<div class="viewer-actions">' +
+          '<span class="author-badge">♥ ' + esc(photo.author) + '</span>' +
+          '<button type="button" class="btn ghost" id="viewer-edit">수정</button>' +
+          '<button type="button" class="btn ghost danger" id="viewer-delete">삭제</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+    var overlay = byId('viewer-overlay');
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeModal();
+    });
+    byId('viewer-close').addEventListener('click', closeModal);
+    byId('viewer-edit').addEventListener('click', function () {
+      closeModal();
+      openPhotoEditModal(photo);
+    });
+    byId('viewer-delete').addEventListener('click', function () {
+      closeModal();
+      openConfirm({
+        title: '사진을 지울까요?',
+        message: '이 사진 기록이 삭제되고, 연결된 두 분의 휴대폰에서도 곧 사라져요.',
+        confirmLabel: '삭제',
+        onConfirm: function () { deletePhoto(photo.id); }
+      });
+    });
+  }
+
+  function compressImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('파일을 읽지 못했어요 ㅠㅠ')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('이미지를 불러오지 못했어요 ㅠㅠ')); };
+        img.onload = function () {
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          var scale = Math.min(1, MAX_DIMENSION / Math.max(w, h));
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            canvas.toBlob(function (blob) {
+              if (!blob) {
+                reject(new Error('사진 압축에 실패했어요 ㅠㅠ'));
+                return;
+              }
+              resolve({ blob: blob, width: w, height: h });
+            }, 'image/jpeg', JPEG_QUALITY);
+          } catch (e) {
+            reject(new Error('사진 압축에 실패했어요 ㅠㅠ'));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handlePhotoFile(file) {
+    if (!file) return;
+    var banner = byId('processing-banner');
+    if (banner) banner.classList.remove('hidden');
+    compressImageFile(file).then(function (compressed) {
+      if (banner) banner.classList.add('hidden');
+      var previewUrl = URL.createObjectURL(compressed.blob);
+      var saved = false;
+      openPhotoMetaModal({
+        title: '사진 추가 ♥',
+        previewUrl: previewUrl,
+        initialDate: todayStr(),
+        initialCaption: '',
+        initialAuthor: state.settings.myNickname || '초르',
+        confirmLabel: '저장',
+        onCancel: function () {
+          if (!saved) {
+            try { URL.revokeObjectURL(previewUrl); } catch (e) {}
+          }
+        },
+        onConfirm: function (date, caption, author) {
+          saved = true;
+          var photoId = uid();
+          var photo = {
+            id: photoId, date: date, caption: caption, author: author,
+            localPath: '', storagePath: photoId + '.jpg', uploaded: false,
+            width: compressed.width, height: compressed.height,
+            updatedAt: Date.now(), deleted: false
+          };
+          state.pendingPhotoBlobs[photoId] = compressed.blob;
+          state.localPhotoUrls[photoId] = previewUrl;
+          state.data.photos.push(photo);
+          persistData();
+          renderAll();
+          scheduleSyncSoon(100);
+          if (!isConfigured()) showToast('사진을 저장했어요 ♥ (Supabase 연결 시 자동 업로드)');
+        }
+      });
+    }).catch(function (err) {
+      if (banner) banner.classList.add('hidden');
+      showToast(err && err.message ? err.message : '사진을 불러오지 못했어요 ㅠㅠ');
+    });
+    var input = byId('photo-input');
+    if (input) input.value = '';
+  }
+
+  /* ---------------- Settings actions ---------------- */
+  function readSettingsInputs() {
+    var urlVal = (byId('inp-url').value || '').trim().replace(/\/+$/, '');
+    var keyVal = (byId('inp-key').value || '').trim();
+    var coupleVal = (byId('inp-couple').value || '').trim() || DEFAULT_COUPLE;
+    return Object.assign({}, state.settings, {
+      supabaseUrl: urlVal,
+      supabaseAnonKey: keyVal,
+      coupleCode: coupleVal
+    });
+  }
+
+  function saveSettingsFromInputs(showToastFlag) {
+    var updated = readSettingsInputs();
+    var prev = state.settings;
+    var connectionChanged = prev.supabaseUrl !== updated.supabaseUrl ||
+      prev.supabaseAnonKey !== updated.supabaseAnonKey ||
+      prev.coupleCode !== updated.coupleCode ||
+      isConfigured() !== (!!(updated.supabaseUrl && updated.supabaseAnonKey && updated.coupleCode && /^https?:\/\//.test(updated.supabaseUrl)));
+    state.settings = updated;
+    persistSettings();
+    if (isConfigured()) {
+      if (showToastFlag) showToast('저장했어요 ♥ 실시간 연결을 시작할게요!');
+      if (connectionChanged) {
+        stopRealtime();
+        startRealtime();
+      } else {
+        startRealtime();
+      }
+      syncNow(false);
+    } else {
+      stopRealtime();
+      if (showToastFlag) showToast('저장했어요 ♥ (로컬 모드로 동작해요)');
+    }
+    renderSettings(true);
+    updateRealtimeUI();
+    updateSyncUI();
+  }
+
+  function switchTab(tab) {
+    state.tab = tab;
+    var screens = document.querySelectorAll('.screen');
+    Array.prototype.forEach.call(screens, function (s) {
+      s.classList.toggle('active', s.id === 'screen-' + tab);
+    });
+    var navItems = document.querySelectorAll('.nav-item');
+    Array.prototype.forEach.call(navItems, function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+    });
+    if (tab === 'settings') renderSettings(true);
+    var main = byId('main');
+    if (main) main.scrollTop = 0;
+  }
+
+  /* ---------------- Global event wiring ---------------- */
+  function wireEvents() {
+    var navItems = document.querySelectorAll('.nav-item');
+    Array.prototype.forEach.call(navItems, function (btn) {
+      btn.addEventListener('click', function () {
+        switchTab(btn.getAttribute('data-tab'));
+      });
+    });
+
+    byId('cal-prev').addEventListener('click', function () {
+      state.calMonth -= 1;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+      renderCalendar();
+    });
+    byId('cal-next').addEventListener('click', function () {
+      state.calMonth += 1;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+      renderCalendar();
+    });
+    byId('cal-today').addEventListener('click', function () {
+      var now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
+      state.selectedDate = todayStr();
+      renderCalendar();
+    });
+
+    byId('dday-strip').addEventListener('click', function (e) {
+      var chip = e.target.closest('.dday-chip');
+      if (!chip) return;
+      var ds = chip.getAttribute('data-date');
+      var d = parseDateStr(ds);
+      if (!d) return;
+      state.selectedDate = ds;
+      state.calYear = d.getFullYear();
+      state.calMonth = d.getMonth();
+      renderCalendar();
+    });
+
+    byId('calendar-grid').addEventListener('click', function (e) {
+      var cell = e.target.closest('.cal-cell');
+      if (!cell) return;
+      var ds = cell.getAttribute('data-date');
+      var d = parseDateStr(ds);
+      if (!d) return;
+      state.selectedDate = ds;
+      if (d.getMonth() !== state.calMonth || d.getFullYear() !== state.calYear) {
+        state.calYear = d.getFullYear();
+        state.calMonth = d.getMonth();
+      }
+      renderCalendar();
+    });
+
+    byId('add-event-btn').addEventListener('click', function () {
+      openEventModal(null);
+    });
+
+    byId('event-list').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      var id = btn.getAttribute('data-id');
+      var ev = state.data.events.find(function (x) { return x.id === id; });
+      if (!ev) return;
+      if (action === 'edit-event') {
+        openEventModal(ev);
+      } else if (action === 'delete-event') {
+        openConfirm({
+          title: '일정을 지울까요?',
+          message: '‘' + ev.title + '’ 일정이 삭제되고, 연결된 두 분의 휴대폰에서도 곧 사라져요.',
+          confirmLabel: '삭제',
+          onConfirm: function () { deleteEvent(id); }
+        });
+      }
+    });
+
+    byId('add-memo-btn').addEventListener('click', function () {
+      openMemoModal(null);
+    });
+
+    byId('memo-list').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      var id = btn.getAttribute('data-id');
+      var memo = state.data.memos.find(function (m) { return m.id === id; });
+      if (!memo) return;
+      if (action === 'pin-memo') {
+        toggleMemoPin(id);
+      } else if (action === 'edit-memo') {
+        openMemoModal(memo);
+      } else if (action === 'delete-memo') {
+        openConfirm({
+          title: '메모를 지울까요?',
+          message: '‘' + (memo.title || '제목 없는 메모') + '’ 메모가 삭제되고, 연결된 두 분의 휴대폰에서도 곧 사라져요.',
+          confirmLabel: '삭제',
+          onConfirm: function () { deleteMemo(id); }
+        });
+      }
+    });
+
+    byId('memo-list').addEventListener('change', function (e) {
+      var cb = e.target;
+      if (cb && cb.type === 'checkbox' && cb.getAttribute('data-memo-id')) {
+        toggleCheckItem(cb.getAttribute('data-memo-id'), cb.getAttribute('data-item-id'));
+      }
+    });
+
+    byId('photo-input').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (file) handlePhotoFile(file);
+    });
+
+    byId('photo-feed').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-photo-delete]');
+      if (del) {
+        var delId = del.getAttribute('data-photo-delete');
+        openConfirm({
+          title: '사진을 지울까요?',
+          message: '이 사진 기록이 삭제되고, 연결된 두 분의 휴대폰에서도 곧 사라져요.',
+          confirmLabel: '삭제',
+          onConfirm: function () { deletePhoto(delId); }
+        });
+        return;
+      }
+      var card = e.target.closest('.polaroid');
+      if (card) {
+        var pid = card.getAttribute('data-photo-id');
+        var photo = state.data.photos.find(function (p) { return p.id === pid; });
+        if (photo) openPhotoViewer(photo);
+      }
+    });
+
+    byId('nickname-chips').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-nick]');
+      if (!btn) return;
+      var name = btn.getAttribute('data-nick');
+      if (AUTHOR_NAMES.indexOf(name) === -1) return;
+      state.settings.myNickname = name;
+      persistSettings();
+      renderSettings(false);
+      showToast('닉네임을 ♥ ' + name + '(으)로 바꿨어요');
+    });
+
+    byId('save-settings-btn').addEventListener('click', function () {
+      saveSettingsFromInputs(true);
+    });
+
+    byId('sync-now-btn').addEventListener('click', function () {
+      saveSettingsFromInputs(false);
+      if (!isConfigured()) {
+        showToast('Project URL · Anon Key · 방 코드를 먼저 입력해 주세요!');
+        return;
+      }
+      syncNow(true);
+    });
+
+    byId('clear-samples-btn').addEventListener('click', function () {
+      openConfirm({
+        title: '샘플 데이터를 지울까요?',
+        message: '처음에 넣어 둔 샘플 일정 4개와 샘플 메모 2개만 지워져요. 직접 만든 데이터는 그대로 남아요 ♥',
+        confirmLabel: '지우기',
+        onConfirm: function () {
+          clearSamples();
+          showToast('샘플 데이터를 지웠어요 ♥');
+        }
+      });
+    });
+
+    byId('clear-all-btn').addEventListener('click', function () {
+      openConfirm({
+        title: '모든 데이터를 삭제할까요?',
+        message: '이 기기의 일정·메모·사진이 모두 삭제되고, Supabase에 연결되어 있으면 두 분의 휴대폰에서도 삭제돼요. 되돌릴 수 없어요!',
+        confirmLabel: '모두 삭제',
+        onConfirm: function () {
+          clearAllData();
+          showToast('모든 데이터를 삭제했어요');
+        }
+      });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && isConfigured()) {
+        syncNow(false);
+        startRealtime();
+      }
+    });
+    window.addEventListener('online', function () {
+      if (isConfigured()) {
+        syncNow(false);
+        startRealtime();
+      }
+    });
+    window.addEventListener('pageshow', function () {
+      if (isConfigured()) syncNow(false);
+    });
+    window.addEventListener('focus', function () {
+      if (isConfigured() && document.visibilityState === 'visible') syncNow(false);
+    });
+  }
+
+  /* ---------------- Init ---------------- */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    } catch (e) {}
+  }
+
+  function init() {
+    wireEvents();
+    renderSettings(true);
+    renderAll();
+    registerServiceWorker();
+    if (isConfigured()) {
+      startRealtime();
+      syncNow(false);
+    }
+    // Light safety-net poll while the page is visible (Realtime is the primary path)
+    setInterval(function () {
+      if (document.visibilityState === 'visible' && isConfigured() && !state.syncing) {
+        syncNow(false);
+      }
+    }, 60000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

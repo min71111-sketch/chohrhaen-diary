@@ -1,0 +1,1433 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_prev"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/widget_nav_btn"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="&#8249;"
+            android:textColor="#F06292"
+            android:textSize="14dp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_month_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="&#9825; 2026&#45380; 12&#50900;"
+            android:textColor="#F06292"
+            android:textSize="13dp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_next"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/widget_nav_btn"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="&#8250;"
+            android:textColor="#F06292"
+            android:textSize="14dp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="일"
+            android:textColor="#F06292"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="월"
+            android:textColor="#9A8A92"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="화"
+            android:textColor="#9A8A92"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="수"
+            android:textColor="#9A8A92"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="목"
+            android:textColor="#9A8A92"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="금"
+            android:textColor="#9A8A92"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="토"
+            android:textColor="#7E9BD6"
+            android:textSize="9dp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_weeks"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_0"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_0_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_1"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_1_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_2"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_2_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_3"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_3_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_4"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_4_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_5"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_5_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_6"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_6_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_7"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_7_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_8"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_8_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_9"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_9_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_10"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_10_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_11"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_11_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_12"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_12_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_13"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_13_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_14"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_14_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_15"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_15_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_16"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_16_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_17"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_17_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_18"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_18_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_19"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_19_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_20"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_20_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_21"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_21_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_22"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_22_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_23"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_23_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_24"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_24_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_25"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_25_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_26"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_26_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_27"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_27_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_28"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_28_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_29"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_29_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_30"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_30_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_31"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_31_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_32"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_32_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_33"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_33_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_34"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_34_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_35"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_35_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_36"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_36_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_37"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_37_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_38"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_38_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_39"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_39_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_40"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_40_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/cell_41"
+                    android:layout_width="20dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textColor="#4A3B42"
+                    android:textSize="10dp" />
+
+                <TextView
+                    android:id="@+id/cell_41_event"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#FF8FB1"
+                    android:textSize="7dp"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="2dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:text="&#45796;&#44032;&#50724;&#45716; &#51068;&#51221; &#9829;"
+            android:textColor="#FF9EB5"
+            android:textSize="8dp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_events_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="1dp"
+            android:maxLines="2"
+            android:text="&#45796;&#44032;&#50724;&#45716; &#51068;&#51221;&#51060; &#50630;&#50612;&#50836; &#9829;"
+            android:textColor="#4A3B42"
+            android:textSize="8dp" />
+    </LinearLayout>
+
+</LinearLayout>

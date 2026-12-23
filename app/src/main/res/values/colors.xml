@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cream_bg">#FFF9F5</color>
+    <color name="pink_pastel">#FF9EB5</color>
+    <color name="rose_accent">#F06292</color>
+    <color name="pink_soft">#FFE4EC</color>
+    <color name="peach_soft">#FFDCC8</color>
+    <color name="lavender_soft">#E9E0FF</color>
+    <color name="text_dark">#4A3B42</color>
+    <color name="text_soft">#9A8A92</color>
+    <color name="line_color">#F0E2E7</color>
+    <color name="ic_launcher_background">#FFE4EC</color>
+</resources>

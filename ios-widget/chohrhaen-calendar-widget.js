@@ -1,0 +1,569 @@
+// ============================================================
+// 초르핸일기장♥ — iOS 홈 화면 달력 위젯 (Scriptable 무료 앱용)
+// ------------------------------------------------------------
+// [사용 방법]
+// 1. App Store에서 무료 앱 "Scriptable" 설치
+// 2. Scriptable → 오른쪽 위 + → 아래 CONFIG 4개 값을 채우고 이름을 "초르핸 달력"으로 저장
+// 3. 홈 화면 길게 누르기 → + → Scriptable → Medium(중형) 또는 Large(대형) 위젯 추가
+// 4. 위젯 길게 누르기 → Edit Widget → Script 에서 "초르핸 달력" 선택
+// ※ 위젯을 탭하면 PWA_URL(초르핸일기장♥ 웹앱)이 열립니다!
+// ※ iOS 위젯은 시스템 정책상 15~60분마다 자동 새로고침돼요. (실시간 1~2초 반영은 PWA 앱 안에서!)
+// ============================================================
+
+// ==================== CONFIG (여기만 채우면 돼요!) ====================
+const CONFIG = {
+  // Supabase → Project Settings → API 에서 복사 (안드로이드 앱·PWA와 같은 값!)
+  SUPABASE_URL: '',            // 예: 'https://abcdefgh.supabase.co'
+  SUPABASE_ANON_KEY: '',       // anon public key (eyJ...)
+  COUPLE_CODE: 'chohrhaen',    // 안드로이드 앱·PWA 설정에 입력한 것과 같은 방 코드
+  PWA_URL: ''                  // 예: 'https://아이디.github.io/chohrhaen-diary/' (탭하면 열릴 웹앱 주소)
+};
+// ====================================================================
+
+const COLORS = {
+  creamBg: '#FFF9F5',
+  cardBg: '#FFFDFB',
+  white: '#FFFFFF',
+  rose: '#F06292',
+  pinkPastel: '#FF9EB5',
+  pinkSoft: '#FFE4EC',
+  textDark: '#4A3B42',
+  textSoft: '#9A8A92',
+  textLight: '#C4B5BB',
+  sunday: '#F06292',
+  saturday: '#7E9BD6'
+};
+
+const TAG_COLORS = {
+  '데이트': '#FF8FB1',
+  '기념일': '#F06292',
+  '여행': '#5FB7D4',
+  '병원': '#5FAF7B',
+  '일상': '#9B7EDE'
+};
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+// ---------------------- date helpers ----------------------
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+function dateStr(d) {
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function todayStr() { return dateStr(new Date()); }
+
+function parseDateStr(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+  if (isNaN(d.getTime())) return null;
+  return d;
+}
+
+function daysBetween(fromStr, toStr) {
+  const a = parseDateStr(fromStr);
+  const b = parseDateStr(toStr);
+  if (!a || !b) return 0;
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
+}
+
+function color(hex, alpha) {
+  return new Color(hex, alpha === undefined ? 1 : alpha);
+}
+
+function tagColor(tag) {
+  return TAG_COLORS[tag] || TAG_COLORS['일상'];
+}
+
+// ---------------------- data layer ----------------------
+function isConfigured() {
+  return !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && CONFIG.COUPLE_CODE &&
+    /^https?:\/\//.test(CONFIG.SUPABASE_URL));
+}
+
+function cacheFilePath() {
+  const fm = FileManager.local();
+  return fm.joinPath(fm.cacheDirectory(), 'chohrhaen_events_cache.json');
+}
+
+function loadCache() {
+  try {
+    const fm = FileManager.local();
+    const path = cacheFilePath();
+    if (!fm.fileExists(path)) return null;
+    const parsed = JSON.parse(fm.readString(path));
+    if (!parsed || !Array.isArray(parsed.events)) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveCache(events) {
+  try {
+    const fm = FileManager.local();
+    fm.writeString(cacheFilePath(), JSON.stringify({ events: events, fetchedAt: Date.now() }));
+  } catch (e) {}
+}
+
+function eventFromDto(d) {
+  return {
+    id: String(d.id),
+    title: d.title || '',
+    date: d.event_date || '',
+    time: d.event_time || '',
+    colorTag: d.color_tag || '일상',
+    memo: d.memo || '',
+    author: d.author || '초르',
+    updatedAt: Number(d.updated_at) || 0
+  };
+}
+
+async function fetchEventsFromSupabase() {
+  const base = CONFIG.SUPABASE_URL.trim().replace(/\/+$/, '');
+  const url = base + '/rest/v1/events?select=*&couple_code=eq.' + encodeURIComponent(CONFIG.COUPLE_CODE) +
+    '&deleted=eq.false&order=event_date.asc';
+  const req = new Request(url);
+  req.method = 'GET';
+  req.headers = {
+    apikey: CONFIG.SUPABASE_ANON_KEY,
+    Authorization: 'Bearer ' + CONFIG.SUPABASE_ANON_KEY
+  };
+  req.timeoutInterval = 12;
+  const data = await req.loadJSON();
+  if (!Array.isArray(data)) throw new Error('unexpected response');
+  return data.map(eventFromDto);
+}
+
+async function loadEvents() {
+  if (!isConfigured()) {
+    return { events: demoSampleEvents(), configured: false, fromCache: false, error: null };
+  }
+  try {
+    const events = await fetchEventsFromSupabase();
+    saveCache(events);
+    return { events: events, configured: true, fromCache: false, error: null };
+  } catch (e) {
+    const cached = loadCache();
+    if (cached) {
+      return { events: cached.events, configured: true, fromCache: true, error: null };
+    }
+    return { events: [], configured: true, fromCache: false, error: String(e && e.message ? e.message : e) };
+  }
+}
+
+function demoSampleEvents() {
+  const today = todayStr();
+  const d = parseDateStr(today);
+  function plus(days) {
+    return dateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+  }
+  return [
+    { id: 'demo_1', title: '우리 일기장 시작 ♥', date: today, time: '', colorTag: '일상', memo: '', author: '초르', updatedAt: 0 },
+    { id: 'demo_2', title: '크리스마스 데이트', date: plus(2), time: '18:00', colorTag: '데이트', memo: '', author: '핸', updatedAt: 0 },
+    { id: 'demo_3', title: '우리끼리 여행 ✈️', date: plus(9), time: '09:00', colorTag: '여행', memo: '', author: '초르', updatedAt: 0 },
+    { id: 'demo_4', title: '기념일 저녁 식사', date: plus(16), time: '19:00', colorTag: '기념일', memo: '', author: '핸', updatedAt: 0 }
+  ];
+}
+
+function upcomingEvents(events) {
+  const today = todayStr();
+  return events
+    .filter(function (e) { return e.date && e.date >= today; })
+    .sort(function (a, b) {
+      const ak = (a.date || '') + ' ' + (a.time || '');
+      const bk = (b.date || '') + ' ' + (b.time || '');
+      return ak < bk ? -1 : ak > bk ? 1 : 0;
+    });
+}
+
+function eventsForDate(events, dateStrVal) {
+  return events
+    .filter(function (e) { return e.date === dateStrVal; })
+    .sort(function (a, b) {
+      const at = a.time || '';
+      const bt = b.time || '';
+      return at < bt ? -1 : at > bt ? 1 : 0;
+    });
+}
+
+// ---------------------- widget building blocks ----------------------
+function addCard(widget, padding) {
+  const card = widget.addStack();
+  card.layoutVertically();
+  card.backgroundColor = color(COLORS.cardBg);
+  card.cornerRadius = 18;
+  card.setPadding(padding, padding, padding, padding);
+  card.spacing = 2;
+  return card;
+}
+
+function addHeader(parent, year, month, compact) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  row.centerAlignContent();
+  const title = row.addText('♡ ' + year + '년 ' + (month + 1) + '월');
+  title.font = Font.boldSystemFont(compact ? 12 : 15);
+  title.textColor = color(COLORS.rose);
+  row.addSpacer();
+  const label = row.addText('초르핸일기장♥');
+  label.font = Font.systemFont(compact ? 8 : 9);
+  label.textColor = color(COLORS.pinkPastel);
+  return row;
+}
+
+function addWeekdayRow(parent, cellW, fontSize) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  row.addSpacer();
+  for (let i = 0; i < 7; i++) {
+    const cell = row.addStack();
+    cell.size = new Size(cellW, fontSize + 4);
+    cell.layoutHorizontally();
+    cell.centerAlignContent();
+    cell.addSpacer();
+    const t = cell.addText(WEEKDAYS[i]);
+    t.font = Font.boldSystemFont(fontSize);
+    t.textColor = color(i === 0 ? COLORS.sunday : (i === 6 ? COLORS.saturday : COLORS.textSoft));
+    cell.addSpacer();
+  }
+  row.addSpacer();
+  return row;
+}
+
+function addDayCell(row, opts) {
+  const cell = row.addStack();
+  cell.layoutVertically();
+  cell.size = new Size(opts.cellW, opts.cellH);
+  cell.centerAlignContent();
+  cell.spacing = 1;
+
+  const pillHeight = opts.fontSize + 5;
+  const pill = cell.addStack();
+  pill.layoutHorizontally();
+  pill.centerAlignContent();
+  pill.size = new Size(opts.cellW, pillHeight);
+  pill.cornerRadius = Math.round(pillHeight / 2);
+  pill.backgroundColor = opts.isToday ? color(COLORS.rose) : color(COLORS.white, 0);
+  pill.addSpacer();
+  const dayText = pill.addText(String(opts.dayNum));
+  dayText.font = opts.isToday ? Font.boldSystemFont(opts.fontSize) : Font.systemFont(opts.fontSize);
+  if (opts.isToday) {
+    dayText.textColor = color(COLORS.white);
+  } else if (opts.isDim) {
+    dayText.textColor = color(COLORS.textLight);
+  } else if (opts.dow === 0) {
+    dayText.textColor = color(COLORS.sunday);
+  } else if (opts.dow === 6) {
+    dayText.textColor = color(COLORS.saturday);
+  } else {
+    dayText.textColor = color(COLORS.textDark);
+  }
+  pill.addSpacer();
+
+  if (opts.showDots) {
+    const dots = cell.addStack();
+    dots.layoutHorizontally();
+    dots.centerAlignContent();
+    dots.spacing = 2;
+    dots.addSpacer();
+    const count = Math.min(3, opts.dotColors.length);
+    for (let i = 0; i < count; i++) {
+      const dot = dots.addStack();
+      dot.size = new Size(3.5, 3.5);
+      dot.cornerRadius = 2;
+      dot.backgroundColor = color(opts.dotColors[i]);
+    }
+    dots.addSpacer();
+  }
+}
+
+function addMonthGrid(parent, year, month, eventsByDate, opts) {
+  const first = new Date(year, month, 1);
+  const startOffset = first.getDay();
+  const today = todayStr();
+  for (let week = 0; week < 6; week++) {
+    const row = parent.addStack();
+    row.layoutHorizontally();
+    row.addSpacer();
+    for (let dow = 0; dow < 7; dow++) {
+      const cellIndex = week * 7 + dow;
+      const d = new Date(year, month, 1 - startOffset + cellIndex);
+      const ds = dateStr(d);
+      const dim = d.getMonth() !== month || d.getFullYear() !== year;
+      const dayEvents = dim ? [] : (eventsByDate[ds] || []);
+      const dotColors = dayEvents.slice(0, 3).map(function (e) { return tagColor(e.colorTag); });
+      addDayCell(row, {
+        dayNum: d.getDate(),
+        isToday: ds === today,
+        isDim: dim,
+        dow: d.getDay(),
+        dotColors: dotColors,
+        cellW: opts.cellW,
+        cellH: opts.cellH,
+        fontSize: opts.fontSize,
+        showDots: opts.showDots
+      });
+    }
+    row.addSpacer();
+  }
+}
+
+function addUpcomingList(parent, events, maxCount, headerText, compact) {
+  if (headerText) {
+    const title = parent.addText(headerText);
+    title.font = Font.boldSystemFont(compact ? 9 : 10);
+    title.textColor = color(COLORS.rose);
+    parent.addSpacer(3);
+  }
+  if (!events.length) {
+    const empty = parent.addText('다가오는 일정이 없어요 ♥');
+    empty.font = Font.systemFont(compact ? 9 : 10);
+    empty.textColor = color(COLORS.textSoft);
+    return;
+  }
+  const today = todayStr();
+  const shown = Math.min(maxCount, events.length);
+  for (let i = 0; i < shown; i++) {
+    const e = events[i];
+    const row = parent.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    row.spacing = 4;
+
+    const dot = row.addStack();
+    dot.size = new Size(6, 6);
+    dot.cornerRadius = 3;
+    dot.backgroundColor = color(tagColor(e.colorTag));
+
+    const diff = daysBetween(today, e.date);
+    let dayLabel;
+    if (diff <= 0) dayLabel = '오늘';
+    else if (diff === 1) dayLabel = '내일';
+    else {
+      const ed = parseDateStr(e.date);
+      dayLabel = ed ? ((ed.getMonth() + 1) + '/' + ed.getDate()) : e.date;
+    }
+    const labelText = row.addText(dayLabel);
+    labelText.font = Font.boldSystemFont(compact ? 8.5 : 9.5);
+    labelText.textColor = color(tagColor(e.colorTag));
+    labelText.lineLimit = 1;
+
+    const titleText = row.addText(e.title + (e.time ? ' · ' + e.time : ''));
+    titleText.font = Font.systemFont(compact ? 9.5 : 10.5);
+    titleText.textColor = color(COLORS.textDark);
+    titleText.lineLimit = 1;
+    titleText.minimumScaleFactor = 0.7;
+
+    if (i < shown - 1) parent.addSpacer(3);
+  }
+}
+
+function addStatusNote(widget, info) {
+  if (info.configured && !info.fromCache && !info.error) return;
+  let text;
+  if (!info.configured) {
+    text = '⚙️ Scriptable CONFIG에 Supabase 정보를 입력해 주세요 ♥';
+  } else if (info.fromCache) {
+    text = '오프라인 캐시로 표시 중 ♥';
+  } else {
+    text = '일정을 불러오지 못했어요 ㅠㅠ';
+  }
+  const note = widget.addText(text);
+  note.font = Font.systemFont(8);
+  note.textColor = color(COLORS.rose);
+  note.lineLimit = 1;
+  note.minimumScaleFactor = 0.7;
+}
+
+// ---------------------- widget layouts ----------------------
+function buildLargeWidget(events, info) {
+  const widget = new ListWidget();
+  widget.backgroundColor = color(COLORS.creamBg);
+  if (CONFIG.PWA_URL) widget.url = CONFIG.PWA_URL;
+  widget.setPadding(10, 10, 10, 10);
+
+  const card = addCard(widget, 8);
+  const now = new Date();
+  addHeader(card, now.getFullYear(), now.getMonth(), false);
+  card.addSpacer(2);
+
+  const byDate = {};
+  events.forEach(function (e) {
+    if (!e.date) return;
+    if (!byDate[e.date]) byDate[e.date] = [];
+    byDate[e.date].push(e);
+  });
+
+  addWeekdayRow(card, 40, 9);
+  addMonthGrid(card, now.getFullYear(), now.getMonth(), byDate, {
+    cellW: 40, cellH: 27, fontSize: 11, showDots: true
+  });
+  card.addSpacer(4);
+  addUpcomingList(card, upcomingEvents(events), 3, '다가오는 일정 ♥', false);
+
+  if (!info.configured || info.fromCache || info.error) {
+    widget.addSpacer(3);
+    addStatusNote(widget, info);
+  }
+  return widget;
+}
+
+function buildMediumWidget(events, info) {
+  const widget = new ListWidget();
+  widget.backgroundColor = color(COLORS.creamBg);
+  if (CONFIG.PWA_URL) widget.url = CONFIG.PWA_URL;
+  widget.setPadding(10, 10, 10, 10);
+
+  const card = addCard(widget, 8);
+  const now = new Date();
+  addHeader(card, now.getFullYear(), now.getMonth(), true);
+  card.addSpacer(3);
+
+  const body = card.addStack();
+  body.layoutHorizontally();
+  body.topAlignContent();
+
+  // Left: mini month calendar
+  const left = body.addStack();
+  left.layoutVertically();
+  left.spacing = 1;
+  const byDate = {};
+  events.forEach(function (e) {
+    if (!e.date) return;
+    if (!byDate[e.date]) byDate[e.date] = [];
+    byDate[e.date].push(e);
+  });
+  addWeekdayRow(left, 19, 8);
+  addMonthGrid(left, now.getFullYear(), now.getMonth(), byDate, {
+    cellW: 19, cellH: 16, fontSize: 9, showDots: true
+  });
+
+  body.addSpacer(8);
+
+  // Right: today + upcoming events
+  const right = body.addStack();
+  right.layoutVertically();
+  right.spacing = 2;
+  addUpcomingList(right, upcomingEvents(events), 4, '오늘 · 다가오는 일정 ♥', true);
+
+  if (!info.configured || info.fromCache || info.error) {
+    widget.addSpacer(2);
+    addStatusNote(widget, info);
+  }
+  return widget;
+}
+
+function buildSmallWidget(events, info) {
+  const widget = new ListWidget();
+  widget.backgroundColor = color(COLORS.creamBg);
+  if (CONFIG.PWA_URL) widget.url = CONFIG.PWA_URL;
+  widget.setPadding(8, 8, 8, 8);
+
+  const card = addCard(widget, 8);
+  card.spacing = 2;
+  const now = new Date();
+  const today = todayStr();
+  const title = card.addText('♡ ' + now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월');
+  title.font = Font.boldSystemFont(11);
+  title.textColor = color(COLORS.rose);
+
+  const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+  const todayLabel = card.addText('오늘 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + dayNames[now.getDay()] + ')');
+  todayLabel.font = Font.systemFont(8.5);
+  todayLabel.textColor = color(COLORS.textSoft);
+  card.addSpacer(3);
+
+  const todays = eventsForDate(events, today);
+  if (todays.length) {
+    for (let i = 0; i < Math.min(2, todays.length); i++) {
+      const e = todays[i];
+      const row = card.addStack();
+      row.layoutHorizontally();
+      row.centerAlignContent();
+      row.spacing = 4;
+      const dot = row.addStack();
+      dot.size = new Size(6, 6);
+      dot.cornerRadius = 3;
+      dot.backgroundColor = color(tagColor(e.colorTag));
+      const t = row.addText((e.time ? e.time + ' ' : '') + e.title);
+      t.font = Font.systemFont(9.5);
+      t.textColor = color(COLORS.textDark);
+      t.lineLimit = 1;
+      t.minimumScaleFactor = 0.7;
+      card.addSpacer(2);
+    }
+  } else {
+    const next = upcomingEvents(events)[0];
+    if (next) {
+      const diff = daysBetween(today, next.date);
+      const dLabel = diff <= 0 ? 'D-DAY' : ('D-' + diff);
+      const dText = card.addText(dLabel);
+      dText.font = Font.boldSystemFont(18);
+      dText.textColor = color(tagColor(next.colorTag));
+      const nText = card.addText(next.title);
+      nText.font = Font.boldSystemFont(10);
+      nText.textColor = color(COLORS.textDark);
+      nText.lineLimit = 2;
+      nText.minimumScaleFactor = 0.7;
+    } else {
+      const none = card.addText('다가오는 일정이 없어요 ♥');
+      none.font = Font.systemFont(9);
+      none.textColor = color(COLORS.textSoft);
+    }
+  }
+
+  card.addSpacer();
+  if (!info.configured || info.fromCache || info.error) {
+    const note = card.addText(!info.configured ? '⚙️ CONFIG 입력 필요' : (info.fromCache ? '오프라인 캐시 ♥' : '불러오기 실패 ㅠㅠ'));
+    note.font = Font.systemFont(7.5);
+    note.textColor = color(COLORS.rose);
+    note.lineLimit = 1;
+  } else if (CONFIG.PWA_URL) {
+    const hint = card.addText('탭해서 앱 열기 ♥');
+    hint.font = Font.systemFont(7.5);
+    hint.textColor = color(COLORS.pinkPastel);
+  }
+  return widget;
+}
+
+// ---------------------- main ----------------------
+async function main() {
+  const info = await loadEvents();
+  const family = (typeof config !== 'undefined' && config.widgetFamily) ? config.widgetFamily : 'large';
+  let widget;
+  if (family === 'small') {
+    widget = buildSmallWidget(info.events, info);
+  } else if (family === 'medium') {
+    widget = buildMediumWidget(info.events, info);
+  } else {
+    widget = buildLargeWidget(info.events, info);
+  }
+  widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+
+  if (typeof config !== 'undefined' && config.runsInWidget) {
+    Script.setWidget(widget);
+  } else {
+    if (family === 'small') await widget.presentSmall();
+    else if (family === 'medium') await widget.presentMedium();
+    else await widget.presentLarge();
+  }
+  Script.complete();
+}
+
+main().catch(function (e) {
+  try {
+    const w = new ListWidget();
+    w.backgroundColor = color(COLORS.creamBg);
+    const t = w.addText('초르핸일기장♥\n잠시 후 다시 시도해 주세요 ㅠㅠ\n' + String(e));
+    t.font = Font.systemFont(11);
+    t.textColor = color(COLORS.rose);
+    if (typeof config !== 'undefined' && config.runsInWidget) {
+      Script.setWidget(w);
+    } else {
+      w.presentMedium();
+    }
+  } catch (err) {}
+  Script.complete();
+});
