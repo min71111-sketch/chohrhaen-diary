@@ -40,6 +40,13 @@ fun tagColor(tag: String): Color = Color(AndroidColor.parseColor(ColorPalette.ta
 
 fun tagBgColor(tag: String): Color = Color(AndroidColor.parseColor(ColorPalette.tagBgHex(tag)))
 
+/** Saturated pill background color for an event (parsed from colorTag "태그|#RRGGBB" or legacy tag). */
+fun pillColor(colorTag: String): Color = Color(AndroidColor.parseColor(ColorPalette.pillHex(colorTag)))
+
+/** White/dark text color that keeps >= 4.5 contrast on the pill background. */
+fun pillTextColor(colorTag: String): Color =
+    Color(AndroidColor.parseColor(ColorPalette.textColorForHex(ColorPalette.pillHex(colorTag))))
+
 fun parseDateOrNull(value: String): LocalDate? {
     return try {
         LocalDate.parse(value.trim())
@@ -80,7 +87,7 @@ fun TagBadge(tag: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
-            text = "${ColorPalette.emojiFor(tag)} $tag",
+            text = "${ColorPalette.emojiFor(tag)} ${ColorPalette.tagOf(tag)}",
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = tagColor(tag)

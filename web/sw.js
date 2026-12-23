@@ -1,6 +1,6 @@
 /* 초르핸일기장♥ Service Worker — offline app shell + static asset caching.
  * Supabase API / Storage / Realtime requests are NEVER intercepted. */
-const CACHE_NAME = 'chohrhaen-pwa-v1';
+const CACHE_NAME = 'chohrhaen-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',

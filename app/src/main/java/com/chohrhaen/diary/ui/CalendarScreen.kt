@@ -1,6 +1,8 @@
 package com.chohrhaen.diary.ui
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +74,12 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @Composable
-fun CalendarScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
+fun CalendarScreen(
+    repo: DiaryRepository,
+    modifier: Modifier = Modifier,
+    addEventTrigger: Long = 0L,
+    onAddEventHandled: () -> Unit = {}
+) {
     val data by repo.data.collectAsState()
     val context = LocalContext.current
     val myNickname = remember { SettingsStore(context).load().myNickname }
@@ -82,6 +90,15 @@ fun CalendarScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
     var showEditor by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<DiaryEvent?>(null) }
     var deleteTarget by remember { mutableStateOf<DiaryEvent?>(null) }
+
+    // 위젯의 플로팅 "+" 버튼으로 들어오면 바로 일정 추가 다이얼로그 열기
+    LaunchedEffect(addEventTrigger) {
+        if (addEventTrigger > 0L) {
+            editingEvent = null
+            showEditor = true
+            onAddEventHandled()
+        }
+    }
 
     val eventsByDate = remember(data.events) {
         data.events.filter { !it.deleted }.groupBy { it.date }
@@ -201,7 +218,7 @@ fun CalendarScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
             }
         }
 
-        // Calendar card
+        // Calendar card — Samsung Calendar style: adjacent month days dimmed + colored title pills
         Card(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             shape = RoundedCornerShape(24.dp),
@@ -233,8 +250,9 @@ fun CalendarScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
                 val daysInMonth = displayedMonth.lengthOfMonth()
                 val prevMonth = displayedMonth.minusMonths(1)
                 val nextMonth = displayedMonth.plusMonths(1)
+                val weekRows = if (startOffset + daysInMonth <= 35) 5 else 6
 
-                for (week in 0 until 6) {
+                for (week in 0 until weekRows) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (dow in 0 until 7) {
                             val cellIndex = week * 7 + dow
@@ -251,8 +269,8 @@ fun CalendarScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
                                 }
                             }
                             Box(
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                contentAlignment = Alignment.Center
+                                modifier = Modifier.weight(1f).height(64.dp),
+                                contentAlignment = Alignment.TopCenter
                             ) {
                                 if (date != null) {
                                     val dimmed = date.monthValue != displayedMonth.monthValue || date.year != displayedMonth.year
@@ -367,15 +385,16 @@ private fun DayCell(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected && !isToday) PinkSoft.copy(alpha = 0.55f) else Color.Transparent)
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isSelected && !isToday) PinkSoft.copy(alpha = 0.5f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(26.dp)
                 .clip(CircleShape)
                 .background(if (isToday) RoseAccent else Color.Transparent),
             contentAlignment = Alignment.Center
@@ -387,20 +406,64 @@ private fun DayCell(
                 color = if (dimmed) TextLight else dayTextColor
             )
         }
-        Row(
-            modifier = Modifier.height(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            events.take(3).forEach { event ->
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(tagColor(event.colorTag))
-                )
+
+        val sorted = remember(events) { events.sortedBy { it.time } }
+        if (sorted.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                EventPill(event = sorted[0], muted = dimmed)
+                if (sorted.size == 2) {
+                    EventPill(event = sorted[1], muted = dimmed)
+                } else if (sorted.size > 2) {
+                    MorePill(count = sorted.size - 1)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EventPill(event: DiaryEvent, muted: Boolean = false) {
+    val bg = pillColor(event.colorTag)
+    val textColor = pillTextColor(event.colorTag)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (muted) bg.copy(alpha = 0.62f) else bg)
+            .padding(horizontal = 3.dp, vertical = 1.5.dp)
+    ) {
+        Text(
+            text = event.title,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun MorePill(count: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xFF6E787F))
+            .padding(horizontal = 3.dp, vertical = 1.5.dp)
+    ) {
+        Text(
+            text = "+$count",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            lineHeight = 11.sp
+        )
     }
 }
 
@@ -417,7 +480,7 @@ private fun EventCard(event: DiaryEvent, onEdit: () -> Unit, onDelete: () -> Uni
                 modifier = Modifier
                     .width(5.dp)
                     .fillMaxHeight()
-                    .background(tagColor(event.colorTag))
+                    .background(pillColor(event.colorTag))
             )
             Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -478,10 +541,15 @@ private fun EventEditorDialog(
     onDismiss: () -> Unit,
     onSave: (DiaryEvent) -> Unit
 ) {
+    val initialParsed = remember(initial) { ColorPalette.parseColorTag(initial?.colorTag) }
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var dateText by remember { mutableStateOf(initial?.date ?: defaultDate.toString()) }
     var timeText by remember { mutableStateOf(initial?.time ?: "") }
-    var colorTag by remember { mutableStateOf(initial?.colorTag ?: COLOR_TAGS.first()) }
+    var selectedTag by remember { mutableStateOf(if (initial == null) COLOR_TAGS.first() else initialParsed.tag) }
+    var selectedHex by remember {
+        mutableStateOf(if (initial == null) ColorPalette.defaultHexForTag(COLOR_TAGS.first()) else initialParsed.hex)
+    }
+    var colorTouched by remember { mutableStateOf(false) }
     var memo by remember { mutableStateOf(initial?.memo ?: "") }
     var author by remember { mutableStateOf(initial?.author ?: myNickname) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -507,7 +575,7 @@ private fun EventEditorDialog(
                     title = trimmedTitle,
                     date = parsedDate!!.toString(),
                     time = normalizedTime,
-                    colorTag = colorTag,
+                    colorTag = ColorPalette.encodeColorTag(selectedTag, selectedHex),
                     memo = memo.trim(),
                     author = author
                 )
@@ -563,13 +631,78 @@ private fun EventEditorDialog(
                     COLOR_TAGS.forEach { tag ->
                         ChoiceChip(
                             label = "${ColorPalette.emojiFor(tag)} $tag",
-                            selected = colorTag == tag,
-                            onClick = { colorTag = tag },
+                            selected = selectedTag == tag,
+                            onClick = {
+                                selectedTag = tag
+                                if (!colorTouched) selectedHex = ColorPalette.defaultHexForTag(tag)
+                            },
                             selectedBg = tagBgColor(tag),
                             selectedText = tagColor(tag)
                         )
                     }
                 }
+
+                Text(text = "텍스트 배경색 (8가지)", fontSize = 12.sp, color = TextSoft)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ColorPalette.EVENT_COLORS.forEach { color ->
+                        val selected = selectedHex.equals(color.hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(AndroidColor.parseColor(color.hex)))
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) TextDark else Color(0x33FFFFFF),
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    selectedHex = color.hex
+                                    colorTouched = true
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Text(
+                                    text = "✓",
+                                    color = Color(AndroidColor.parseColor(ColorPalette.textColorForHex(color.hex))),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFF8F2F4))
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(AndroidColor.parseColor(selectedHex)))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = title.trim().ifBlank { "일정 제목 미리보기" },
+                            color = Color(AndroidColor.parseColor(ColorPalette.textColorForHex(selectedHex))),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 13.sp
+                        )
+                    }
+                }
+
                 Text(text = "작성자", fontSize = 12.sp, color = TextSoft)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AUTHOR_NAMES.forEach { name ->

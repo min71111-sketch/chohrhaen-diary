@@ -1,6 +1,8 @@
 package com.chohrhaen.diary.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -25,10 +27,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,16 +42,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.chohrhaen.diary.data.AUTHOR_NAMES
 import com.chohrhaen.diary.data.AppSettings
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.RealtimeStatus
 import com.chohrhaen.diary.data.RealtimeSyncManager
 import com.chohrhaen.diary.data.SettingsStore
+import com.chohrhaen.diary.data.SplashStore
 import com.chohrhaen.diary.data.SyncEngine
 import com.chohrhaen.diary.data.SyncWorker
 import com.chohrhaen.diary.ui.theme.CardWhite
@@ -61,7 +69,11 @@ import com.chohrhaen.diary.widget.WidgetUpdater
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    repo: DiaryRepository,
+    modifier: Modifier = Modifier,
+    onPreviewSplash: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { SettingsStore(context) }
@@ -75,6 +87,22 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
     var widgetFontScale by remember { mutableStateOf(initialSettings.widgetFontScale) }
     var widgetTheme by remember { mutableStateOf(initialSettings.widgetTheme) }
     var widgetBgAlpha by remember { mutableStateOf(initialSettings.widgetBgAlpha) }
+    var splashEnabled by remember { mutableStateOf(initialSettings.splashEnabled) }
+    var splashHasPhoto by remember { mutableStateOf(SplashStore.hasPhoto(context)) }
+    var splashPhotoVersion by remember { mutableStateOf(0) }
+
+    val splashPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val saved = SplashStore.saveFromUri(context, uri)
+            if (saved) {
+                splashHasPhoto = true
+                splashPhotoVersion += 1
+                Toast.makeText(context, "오프닝 사진을 저장했어요 ♥ (이 휴대폰에만 보관)", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "사진을 불러오지 못했어요 ㅠㅠ", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val realtimeStatus by RealtimeSyncManager.status.collectAsState()
     val liveLastSyncAt by SyncEngine.lastSyncAt.collectAsState()
@@ -111,6 +139,12 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         widgetBgAlpha = alpha
         settings = settings.copy(widgetBgAlpha = alpha)
         WidgetUpdater.updateAll(context)
+    }
+
+    fun applySplashEnabled(enabled: Boolean) {
+        store.setSplashEnabled(enabled)
+        splashEnabled = enabled
+        settings = settings.copy(splashEnabled = enabled)
     }
 
     fun applySaved(saved: AppSettings, showToast: Boolean) {
@@ -429,6 +463,93 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         }
 
         SettingsCard(
+            title = "오프닝 사진 ♥",
+            subtitle = "앱을 열 때 우리 사진이 잠깐 반짝 나타났다가 사라져요 (이 휴대폰에만 저장)"
+        ) {
+            if (splashHasPhoto) {
+                key(splashPhotoVersion) {
+                    AsyncImage(
+                        model = SplashStore.photoFile(context),
+                        contentDescription = "오프닝 사진 미리보기",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF3EEF0))
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFFE4EC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "아직 오프닝 사진이 없어요 ♡\n사진을 고르면 앱을 열 때 잠깐 나타나요",
+                        fontSize = 12.sp,
+                        color = TextSoft,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { splashPicker.launch("image/*") },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseAccent, contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (splashHasPhoto) "사진 바꾸기" else "사진 고르기",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onPreviewSplash() },
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(text = "미리보기", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (splashHasPhoto) {
+                    OutlinedButton(
+                        onClick = {
+                            SplashStore.delete(context)
+                            splashHasPhoto = false
+                            Toast.makeText(context, "오프닝 사진을 삭제했어요", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(text = "삭제", fontSize = 12.sp, color = DangerRed, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Switch(checked = splashEnabled, onCheckedChange = { applySplashEnabled(it) })
+                Text(text = "오프닝 화면 켜기", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+            }
+            Text(
+                text = "사진은 이 휴대폰 안에만 저장돼요 (클라우드·GitHub에 올라가지 않아요 ♥). 사진을 고르지 않으면 귀여운 하트 화면이 나와요. 앱을 열고 화면을 탭하면 바로 넘어가요.",
+                fontSize = 11.sp,
+                color = TextSoft,
+                lineHeight = 16.sp
+            )
+        }
+
+        SettingsCard(
             title = "홈 화면 위젯 ♥",
             subtitle = "홈 화면을 길게 눌러 [위젯] → [초르핸일기장♥ 캘린더]를 추가해 보세요"
         ) {
@@ -471,7 +592,7 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         }
 
         SettingsCard(title = "앱 정보 ♥", subtitle = null) {
-            Text(text = "초르핸일기장♥ v1.1.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+            Text(text = "초르핸일기장♥ v1.2.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
             Text(
                 text = "우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록 · 홈 위젯\nOffline-first + Supabase 실시간 동기화 (OkHttp WebSocket)",
                 fontSize = 11.sp,

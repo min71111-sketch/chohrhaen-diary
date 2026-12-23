@@ -10,7 +10,8 @@ data class AppSettings(
     val lastSyncAt: Long = 0L,
     val widgetFontScale: Float = 1.0f,
     val widgetTheme: String = "light",
-    val widgetBgAlpha: Int = 100
+    val widgetBgAlpha: Int = 100,
+    val splashEnabled: Boolean = true
 ) {
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.isNotBlank() &&
@@ -65,7 +66,8 @@ class SettingsStore(context: Context) {
         lastSyncAt = prefs.getLong(KEY_LAST_SYNC, 0L),
         widgetFontScale = AppSettings.normalizeFontScale(prefs.getFloat(KEY_WIDGET_FONT_SCALE, AppSettings.WIDGET_FONT_NORMAL)),
         widgetTheme = AppSettings.normalizeTheme(prefs.getString(KEY_WIDGET_THEME, AppSettings.WIDGET_THEME_LIGHT)),
-        widgetBgAlpha = AppSettings.normalizeAlpha(prefs.getInt(KEY_WIDGET_BG_ALPHA, AppSettings.WIDGET_ALPHA_OPAQUE))
+        widgetBgAlpha = AppSettings.normalizeAlpha(prefs.getInt(KEY_WIDGET_BG_ALPHA, AppSettings.WIDGET_ALPHA_OPAQUE)),
+        splashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
     )
 
     fun save(settings: AppSettings) {
@@ -78,6 +80,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_WIDGET_FONT_SCALE, AppSettings.normalizeFontScale(settings.widgetFontScale))
             .putString(KEY_WIDGET_THEME, AppSettings.normalizeTheme(settings.widgetTheme))
             .putInt(KEY_WIDGET_BG_ALPHA, AppSettings.normalizeAlpha(settings.widgetBgAlpha))
+            .putBoolean(KEY_SPLASH_ENABLED, settings.splashEnabled)
             .apply()
     }
 
@@ -103,6 +106,10 @@ class SettingsStore(context: Context) {
         prefs.edit().putInt(KEY_WIDGET_BG_ALPHA, AppSettings.normalizeAlpha(alpha)).apply()
     }
 
+    fun setSplashEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SPLASH_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "chohrhaen_settings"
         private const val KEY_URL = "supabase_url"
@@ -114,5 +121,6 @@ class SettingsStore(context: Context) {
         private const val KEY_WIDGET_FONT_SCALE = "widget_font_scale"
         private const val KEY_WIDGET_THEME = "widget_theme"
         private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
+        private const val KEY_SPLASH_ENABLED = "splash_enabled"
     }
 }

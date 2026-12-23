@@ -26,6 +26,20 @@
     '일상': ['#9B7EDE', '#EFE8FF', '🌸']
   };
 
+  // 8 selectable event pill colors (same as Android ColorPalette.EVENT_COLORS — white text contrast >= 4.5)
+  var EVENT_COLORS = [
+    { key: 'green', label: '초록', hex: '#208658' },
+    { key: 'pink', label: '핑크', hex: '#D8356C' },
+    { key: 'coral', label: '코랄', hex: '#D04549' },
+    { key: 'blue', label: '파랑', hex: '#2C77CF' },
+    { key: 'purple', label: '보라', hex: '#815DE5' },
+    { key: 'orange', label: '주황', hex: '#B05D14' },
+    { key: 'teal', label: '민트', hex: '#298281' },
+    { key: 'gray', label: '회색', hex: '#6E787F' }
+  ];
+  var TAG_DEFAULT_KEY = { '데이트': 'pink', '기념일': 'coral', '여행': 'blue', '병원': 'green', '일상': 'purple' };
+  var SPLASH_PHOTO_KEY = 'chohrhaen_splash_photo_v1';
+
   var state = {
     settings: loadSettings(),
     data: loadData(),
@@ -52,6 +66,7 @@
   var syncDebounceTimer = null;
   var syncTail = Promise.resolve();
   var syncQueued = false;
+  var splashTimer = null;
 
   /* ---------------- tiny utils ---------------- */
   function byId(id) { return document.getElementById(id); }
@@ -119,9 +134,83 @@
     return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + weekdayKo(dateStr) + ')';
   }
 
-  function tagColor(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[0]; }
-  function tagBg(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[1]; }
-  function tagEmoji(tag) { return (TAG_COLORS[tag] || TAG_COLORS['일상'])[2]; }
+  function tagColor(tag) { var t = parseColorTag(tag).tag; return (TAG_COLORS[t] || TAG_COLORS['일상'])[0]; }
+  function tagBg(tag) { var t = parseColorTag(tag).tag; return (TAG_COLORS[t] || TAG_COLORS['일상'])[1]; }
+  function tagEmoji(tag) { var t = parseColorTag(tag).tag; return (TAG_COLORS[t] || TAG_COLORS['일상'])[2]; }
+
+  /* ---------------- event color tags (color_tag column, zero SQL migration) ---------------- */
+  function normalizeHex(value) {
+    var s = String(value || '').trim();
+    if (!/^#?[0-9a-fA-F]{6}$/.test(s)) return null;
+    return '#' + s.replace('#', '').toUpperCase();
+  }
+
+  function colorByKey(key) {
+    for (var i = 0; i < EVENT_COLORS.length; i++) {
+      if (EVENT_COLORS[i].key === key) return EVENT_COLORS[i];
+    }
+    return EVENT_COLORS[4];
+  }
+
+  function colorKeyOfHex(hex) {
+    var h = normalizeHex(hex);
+    if (!h) return 'purple';
+    for (var i = 0; i < EVENT_COLORS.length; i++) {
+      if (EVENT_COLORS[i].hex.toUpperCase() === h) return EVENT_COLORS[i].key;
+    }
+    function rgb(x) { return [parseInt(x.substr(1, 2), 16), parseInt(x.substr(3, 2), 16), parseInt(x.substr(5, 2), 16)]; }
+    var a = rgb(h);
+    var best = 'purple';
+    var bestD = Infinity;
+    EVENT_COLORS.forEach(function (c) {
+      var b = rgb(c.hex);
+      var d = Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2);
+      if (d < bestD) { bestD = d; best = c.key; }
+    });
+    return best;
+  }
+
+  function defaultHexForTag(tag) {
+    return colorByKey(TAG_DEFAULT_KEY[tag] || 'purple').hex;
+  }
+
+  // "태그|#RRGGBB", "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key }
+  function parseColorTag(raw) {
+    var value = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+    if (value.indexOf('|') !== -1) {
+      var parts = value.split('|');
+      var rawTag = parts[0].trim();
+      var tag = TAG_DEFAULT_KEY[rawTag] ? rawTag : '일상';
+      var hex = normalizeHex(parts[1]) || defaultHexForTag(tag);
+      return { tag: tag, hex: hex, key: colorKeyOfHex(hex) };
+    }
+    var bare = normalizeHex(value);
+    if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare) };
+    var lower = value.toLowerCase();
+    for (var i = 0; i < EVENT_COLORS.length; i++) {
+      if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower };
+    }
+    if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value] };
+    return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+  }
+
+  function encodeColorTag(tag, hex) {
+    var t = TAG_DEFAULT_KEY[tag] ? tag : '일상';
+    return t + '|' + (normalizeHex(hex) || defaultHexForTag('일상'));
+  }
+
+  function pillHex(raw) { return parseColorTag(raw).hex; }
+
+  function pillTextColor(hex) {
+    var h = normalizeHex(hex) || defaultHexForTag('일상');
+    var r = parseInt(h.substr(1, 2), 16) / 255;
+    var g = parseInt(h.substr(3, 2), 16) / 255;
+    var b = parseInt(h.substr(5, 2), 16) / 255;
+    function ch(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var lum = 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+    return (1.05 / (lum + 0.05)) >= 4.0 ? '#FFFFFF' : '#1F1B22';
+  }
 
   function showToast(message) {
     var el = byId('toast');
@@ -134,7 +223,7 @@
 
   /* ---------------- settings / data persistence ---------------- */
   function loadSettings() {
-    var base = { supabaseUrl: '', supabaseAnonKey: '', coupleCode: DEFAULT_COUPLE, myNickname: '초르', lastSyncAt: 0 };
+    var base = { supabaseUrl: '', supabaseAnonKey: '', coupleCode: DEFAULT_COUPLE, myNickname: '초르', lastSyncAt: 0, splashEnabled: true };
     try {
       var raw = localStorage.getItem(STORAGE_SETTINGS);
       if (!raw) return base;
@@ -144,7 +233,8 @@
         supabaseAnonKey: typeof p.supabaseAnonKey === 'string' ? p.supabaseAnonKey : '',
         coupleCode: typeof p.coupleCode === 'string' && p.coupleCode.trim() ? p.coupleCode.trim() : DEFAULT_COUPLE,
         myNickname: p.myNickname === '핸' ? '핸' : '초르',
-        lastSyncAt: Number(p.lastSyncAt) || 0
+        lastSyncAt: Number(p.lastSyncAt) || 0,
+        splashEnabled: p.splashEnabled !== false
       };
     } catch (e) {
       return base;
@@ -865,20 +955,22 @@
       return;
     }
     var chips = upcoming.map(function (e) {
-      var c = TAG_COLORS[e.colorTag] || TAG_COLORS['일상'];
+      var parsed = parseColorTag(e.colorTag);
+      var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
       var diff = daysBetween(today, e.date);
       var label = diff <= 0 ? 'D-DAY' : ('D-' + diff);
       return '<button type="button" class="dday-chip" data-date="' + esc(e.date) + '" style="background:' + c[1] + ';">' +
-        '<b style="color:' + c[0] + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
+        '<b style="color:' + parsed.hex + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
     }).join('');
     el.innerHTML = '<p class="dday-title">다가오는 일정 ♥</p><div class="dday-row">' + chips + '</div>';
   }
 
   function renderEventCard(e) {
-    var c = TAG_COLORS[e.colorTag] || TAG_COLORS['일상'];
-    return '<div class="event-card" style="--bar-color:' + c[0] + ';">' +
+    var parsed = parseColorTag(e.colorTag);
+    var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
+    return '<div class="event-card" style="--bar-color:' + parsed.hex + ';">' +
       '<div class="event-meta-row">' +
-        '<span class="tag-badge" style="background:' + c[1] + ';color:' + c[0] + ';">' + c[2] + ' ' + esc(e.colorTag) + '</span>' +
+        '<span class="tag-badge" style="background:' + c[1] + ';color:' + c[0] + ';">' + c[2] + ' ' + esc(parsed.tag) + '</span>' +
         (e.time ? '<span class="event-time">🕒 ' + esc(e.time) + '</span>' : '') +
         '<span style="flex:1;"></span>' +
         (isSample(e.id) ? '<span class="sample-badge">샘플</span>' : '') +
@@ -891,6 +983,11 @@
         '<button type="button" class="btn ghost danger" data-action="delete-event" data-id="' + esc(e.id) + '">삭제</button>' +
       '</div>' +
     '</div>';
+  }
+
+  function renderCalPill(e, dim) {
+    var p = parseColorTag(e.colorTag);
+    return '<span class="cal-pill' + (dim ? ' muted' : '') + '" style="background:' + p.hex + ';color:' + pillTextColor(p.hex) + ';">' + esc(e.title) + '</span>';
   }
 
   function renderCalendar() {
@@ -910,12 +1007,19 @@
     var today = todayStr();
     var first = new Date(state.calYear, state.calMonth, 1);
     var startOffset = first.getDay();
+    var daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+    var totalCells = (startOffset + daysInMonth <= 35) ? 35 : 42;
     var cells = [];
-    for (var i = 0; i < 42; i++) {
+    for (var i = 0; i < totalCells; i++) {
       var d = new Date(state.calYear, state.calMonth, 1 - startOffset + i);
       var ds = dateToStr(d);
       var dim = d.getMonth() !== state.calMonth || d.getFullYear() !== state.calYear;
-      var dayEvents = dim ? [] : (byDate[ds] || []);
+      // 샘플 캘린더처럼 이전/다음 달 칸에도 일정 알약을 그대로 보여줘요
+      var dayEvents = (byDate[ds] || []).slice().sort(function (a, b) {
+        var at = a.time || '';
+        var bt = b.time || '';
+        return at < bt ? -1 : at > bt ? 1 : 0;
+      });
       var cls = ['cal-cell'];
       var dow = d.getDay();
       if (dow === 0) cls.push('sun');
@@ -923,12 +1027,18 @@
       if (dim) cls.push('dim');
       if (ds === today) cls.push('today');
       if (ds === state.selectedDate) cls.push('selected');
-      var dots = dayEvents.slice(0, 3).map(function (e) {
-        return '<span class="cal-dot" style="background:' + tagColor(e.colorTag) + ';"></span>';
-      }).join('');
+      var pills = '';
+      if (dayEvents.length) {
+        pills += renderCalPill(dayEvents[0], dim);
+        if (dayEvents.length === 2) {
+          pills += renderCalPill(dayEvents[1], dim);
+        } else if (dayEvents.length > 2) {
+          pills += '<span class="cal-pill more' + (dim ? ' muted' : '') + '">+' + (dayEvents.length - 1) + '</span>';
+        }
+      }
       cells.push('<button type="button" class="' + cls.join(' ') + '" data-date="' + ds + '">' +
         '<span class="cal-day-num">' + d.getDate() + '</span>' +
-        '<span class="cal-dots">' + dots + '</span></button>');
+        '<span class="cal-pills">' + pills + '</span></button>');
     }
     grid.innerHTML = cells.join('');
 
@@ -1051,8 +1161,135 @@
         return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-nick="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
       }).join('');
     }
+    renderSplashSettings();
     updateRealtimeUI();
     updateSyncUI();
+  }
+
+  /* ---------------- Opening splash (device-private photo in localStorage) ---------------- */
+  function loadSplashPhoto() {
+    try { return localStorage.getItem(SPLASH_PHOTO_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function saveSplashPhoto(dataUrl) {
+    try {
+      localStorage.setItem(SPLASH_PHOTO_KEY, dataUrl);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function removeSplashPhoto() {
+    try { localStorage.removeItem(SPLASH_PHOTO_KEY); } catch (e) {}
+  }
+
+  function renderSplashSettings() {
+    var photo = loadSplashPhoto();
+    var wrap = byId('splash-preview-wrap');
+    if (wrap) {
+      wrap.innerHTML = photo
+        ? '<img class="splash-setting-thumb" src="' + photo + '" alt="오프닝 사진 미리보기" />'
+        : '<div class="splash-setting-empty">아직 오프닝 사진이 없어요 ♡<br />사진을 고르면 앱을 열 때 잠깐 나타나요</div>';
+    }
+    var toggle = byId('splash-enabled-toggle');
+    if (toggle) toggle.checked = state.settings.splashEnabled !== false;
+    var delBtn = byId('splash-delete-btn');
+    if (delBtn) delBtn.classList.toggle('hidden', !photo);
+  }
+
+  function hideSplashNow() {
+    var el = byId('splash-overlay');
+    clearTimeout(splashTimer);
+    splashTimer = null;
+    if (!el) return;
+    el.classList.remove('splash-in', 'splash-out', 'has-photo', 'no-photo');
+    el.classList.add('hidden');
+  }
+
+  function playSplash(force) {
+    var el = byId('splash-overlay');
+    if (!el) return;
+    if (!force && state.settings.splashEnabled === false) return;
+    var photo = loadSplashPhoto();
+    var img = byId('splash-photo');
+    var usePhoto = !!photo;
+    if (img) {
+      if (usePhoto) img.src = photo;
+      else img.removeAttribute('src');
+    }
+    el.classList.remove('hidden', 'splash-in', 'splash-out');
+    el.classList.toggle('has-photo', usePhoto);
+    el.classList.toggle('no-photo', !usePhoto);
+    // restart CSS animations (zoom / heart pulse)
+    void el.offsetWidth;
+    el.classList.add('splash-in');
+    clearTimeout(splashTimer);
+    // 0.35s fade-in + 1.5s hold, then 0.5s fade-out
+    splashTimer = setTimeout(function () {
+      el.classList.remove('splash-in');
+      el.classList.add('splash-out');
+      splashTimer = setTimeout(hideSplashNow, 520);
+    }, 1850);
+  }
+
+  function compressSplashPhoto(file, quality) {
+    var q = quality || 0.82;
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('파일을 읽지 못했어요 ㅠㅠ')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('이미지를 불러오지 못했어요 ㅠㅠ')); };
+        img.onload = function () {
+          try {
+            var maxDim = 1080;
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            var scale = Math.min(1, maxDim / Math.max(w, h));
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', q));
+          } catch (e) {
+            reject(new Error('사진을 준비하지 못했어요 ㅠㅠ'));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handleSplashFile(file) {
+    if (!file) return;
+    compressSplashPhoto(file).then(function (dataUrl) {
+      var ok = saveSplashPhoto(dataUrl);
+      if (!ok) {
+        // Retry once with lighter quality when localStorage is tight
+        compressSplashPhoto(file, 0.62).then(function (again) {
+          if (saveSplashPhoto(again)) {
+            renderSplashSettings();
+            showToast('오프닝 사진을 저장했어요 ♥ (이 기기에만 보관)');
+          } else {
+            showToast('저장 공간이 부족해서 사진을 넣지 못했어요 ㅠㅠ');
+          }
+        }).catch(function () { showToast('사진을 불러오지 못했어요 ㅠㅠ'); });
+        return;
+      }
+      renderSplashSettings();
+      showToast('오프닝 사진을 저장했어요 ♥ (이 기기에만 보관)');
+    }).catch(function (err) {
+      showToast(err && err.message ? err.message : '사진을 불러오지 못했어요 ㅠㅠ');
+    });
+    var input = byId('splash-input');
+    if (input) input.value = '';
   }
 
   function renderAll() {
@@ -1104,17 +1341,29 @@
           id: uid(), title: '', date: state.selectedDate || todayStr(), time: '',
           colorTag: '데이트', memo: '', author: state.settings.myNickname || '초르'
         };
+    var initialParsed = parseColorTag(ev.colorTag);
+    var draft = {
+      id: ev.id, title: ev.title, date: ev.date, time: ev.time, memo: ev.memo, author: ev.author,
+      tag: initialParsed.tag, hex: initialParsed.hex
+    };
+    var colorTouched = false;
+
     var tagButtons = COLOR_TAGS.map(function (tag) {
       var c = TAG_COLORS[tag];
-      var sel = ev.colorTag === tag;
+      var sel = draft.tag === tag;
       var style = sel ? 'background:' + c[1] + ';color:' + c[0] + ';border-color:' + c[0] + ';' : '';
       return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-tag="' + esc(tag) + '" style="' + style + '">' + c[2] + ' ' + esc(tag) + '</button>';
     }).join('');
+    var colorButtons = EVENT_COLORS.map(function (c) {
+      var sel = draft.hex.toUpperCase() === c.hex.toUpperCase();
+      return '<button type="button" class="color-swatch' + (sel ? ' selected' : '') + '" data-hex="' + c.hex + '" aria-label="' + esc(c.label) + '" title="' + esc(c.label) + '" style="background:' + c.hex + ';color:' + pillTextColor(c.hex) + ';">' + (sel ? '✓' : '') + '</button>';
+    }).join('');
     var authorButtons = AUTHOR_NAMES.map(function (name) {
-      var sel = ev.author === name;
+      var sel = draft.author === name;
       var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
       return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-author="' + esc(name) + '" style="' + style + '">♥ ' + esc(name) + '</button>';
     }).join('');
+    var previewTitle = (ev.title || '').trim() || '일정 제목 미리보기';
 
     openModal(
       '<h2 class="modal-title">' + (isEdit ? '일정 수정 ♥' : '일정 추가 ♥') + '</h2>' +
@@ -1125,6 +1374,8 @@
           '<input id="ev-time" class="text-input" placeholder="HH:mm (선택)" value="' + esc(ev.time) + '" />' +
         '</div>' +
         '<div><p class="muted small">컬러 태그</p><div class="chip-row" id="ev-tags">' + tagButtons + '</div></div>' +
+        '<div><p class="muted small">텍스트 배경색 (8가지)</p><div class="color-swatches" id="ev-colors">' + colorButtons + '</div></div>' +
+        '<div class="ev-preview-box"><span id="ev-preview-pill" class="ev-preview-pill" style="background:' + draft.hex + ';color:' + pillTextColor(draft.hex) + ';">' + esc(previewTitle) + '</span></div>' +
         '<div><p class="muted small">작성자</p><div class="chip-row" id="ev-authors">' + authorButtons + '</div></div>' +
         '<textarea id="ev-memo" class="textarea-input" placeholder="메모 (선택)">' + esc(ev.memo) + '</textarea>' +
         '<p id="ev-error" class="small" style="color:#D9534F;"></p>' +
@@ -1135,22 +1386,54 @@
       '</div>'
     );
 
-    var draft = Object.assign({}, ev);
     var tagsEl = byId('ev-tags');
+    var colorsEl = byId('ev-colors');
     var authorsEl = byId('ev-authors');
+    var titleEl = byId('ev-title');
+    var previewPill = byId('ev-preview-pill');
+
+    function refreshPreview() {
+      if (!previewPill) return;
+      previewPill.textContent = titleEl.value.trim() || '일정 제목 미리보기';
+      previewPill.style.background = draft.hex;
+      previewPill.style.color = pillTextColor(draft.hex);
+    }
+
+    function syncColorUI() {
+      Array.prototype.forEach.call(colorsEl.children, function (b) {
+        var sel = (b.getAttribute('data-hex') || '').toUpperCase() === draft.hex.toUpperCase();
+        b.className = 'color-swatch' + (sel ? ' selected' : '');
+        b.textContent = sel ? '✓' : '';
+      });
+      refreshPreview();
+    }
 
     tagsEl.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-tag]');
       if (!btn) return;
-      draft.colorTag = btn.getAttribute('data-tag');
+      draft.tag = btn.getAttribute('data-tag');
       Array.prototype.forEach.call(tagsEl.children, function (b) {
         var t = b.getAttribute('data-tag');
         var c = TAG_COLORS[t];
-        var sel = t === draft.colorTag;
+        var sel = t === draft.tag;
         b.className = 'choice-chip' + (sel ? ' selected' : '');
         b.style.cssText = sel ? ('background:' + c[1] + ';color:' + c[0] + ';border-color:' + c[0] + ';') : '';
       });
+      if (!colorTouched) {
+        draft.hex = defaultHexForTag(draft.tag);
+        syncColorUI();
+      }
     });
+
+    colorsEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-hex]');
+      if (!btn) return;
+      draft.hex = btn.getAttribute('data-hex');
+      colorTouched = true;
+      syncColorUI();
+    });
+
+    titleEl.addEventListener('input', refreshPreview);
 
     authorsEl.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-author]');
@@ -1165,7 +1448,7 @@
 
     byId('ev-cancel').addEventListener('click', closeModal);
     byId('ev-save').addEventListener('click', function () {
-      var title = byId('ev-title').value.trim();
+      var title = titleEl.value.trim();
       var dateStr = byId('ev-date').value.trim();
       var timeStr = byId('ev-time').value.trim();
       var memo = byId('ev-memo').value.trim();
@@ -1182,7 +1465,7 @@
       }
       saveEvent(isEdit ? existing.id : null, {
         id: draft.id, title: title, date: dateToStr(parsed), time: normalizedTime,
-        colorTag: draft.colorTag, memo: memo, author: draft.author
+        colorTag: encodeColorTag(draft.tag, draft.hex), memo: memo, author: draft.author
       });
       closeModal();
     });
@@ -1618,6 +1901,31 @@
       openEventModal(null);
     });
 
+    var splashOverlay = byId('splash-overlay');
+    if (splashOverlay) {
+      splashOverlay.addEventListener('click', function () { hideSplashNow(); });
+    }
+    var splashInput = byId('splash-input');
+    if (splashInput) {
+      splashInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (file) handleSplashFile(file);
+      });
+    }
+    byId('splash-preview-btn').addEventListener('click', function () {
+      playSplash(true);
+    });
+    byId('splash-delete-btn').addEventListener('click', function () {
+      removeSplashPhoto();
+      renderSplashSettings();
+      showToast('오프닝 사진을 삭제했어요');
+    });
+    byId('splash-enabled-toggle').addEventListener('change', function (e) {
+      state.settings.splashEnabled = !!e.target.checked;
+      persistSettings();
+      showToast(state.settings.splashEnabled ? '오프닝 화면을 켰어요 ♥' : '오프닝 화면을 껐어요');
+    });
+
     byId('event-list').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-action]');
       if (!btn) return;
@@ -1774,6 +2082,7 @@
     wireEvents();
     renderSettings(true);
     renderAll();
+    playSplash(false);
     registerServiceWorker();
     if (isConfigured()) {
       startRealtime();

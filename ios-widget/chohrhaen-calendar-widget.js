@@ -87,13 +87,18 @@ function resolvePalette() {
   return dark ? DARK_COLORS : LIGHT_COLORS;
 }
 
-const TAG_COLORS = {
-  '데이트': '#FF8FB1',
-  '기념일': '#F06292',
-  '여행': '#5FB7D4',
-  '병원': '#5FAF7B',
-  '일상': '#9B7EDE'
-};
+// 8 selectable event pill colors (same as Android ColorPalette.EVENT_COLORS / PWA EVENT_COLORS)
+const EVENT_COLORS = [
+  { key: 'green', label: '초록', hex: '#208658' },
+  { key: 'pink', label: '핑크', hex: '#D8356C' },
+  { key: 'coral', label: '코랄', hex: '#D04549' },
+  { key: 'blue', label: '파랑', hex: '#2C77CF' },
+  { key: 'purple', label: '보라', hex: '#815DE5' },
+  { key: 'orange', label: '주황', hex: '#B05D14' },
+  { key: 'teal', label: '민트', hex: '#298281' },
+  { key: 'gray', label: '회색', hex: '#6E787F' }
+];
+const TAG_DEFAULT_KEY = { '데이트': 'pink', '기념일': 'coral', '여행': 'blue', '병원': 'green', '일상': 'purple' };
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -125,8 +130,74 @@ function color(hex, alpha) {
   return new Color(hex, alpha === undefined ? 1 : alpha);
 }
 
+function normalizeHex(value) {
+  const s = String(value === null || value === undefined ? '' : value).trim();
+  if (!/^#?[0-9a-fA-F]{6}$/.test(s)) return null;
+  return '#' + s.replace('#', '').toUpperCase();
+}
+
+function colorByKey(key) {
+  for (let i = 0; i < EVENT_COLORS.length; i++) {
+    if (EVENT_COLORS[i].key === key) return EVENT_COLORS[i];
+  }
+  return EVENT_COLORS[4];
+}
+
+function colorKeyOfHex(hex) {
+  const h = normalizeHex(hex);
+  if (!h) return 'purple';
+  for (let i = 0; i < EVENT_COLORS.length; i++) {
+    if (EVENT_COLORS[i].hex.toUpperCase() === h) return EVENT_COLORS[i].key;
+  }
+  function rgb(x) { return [parseInt(x.substr(1, 2), 16), parseInt(x.substr(3, 2), 16), parseInt(x.substr(5, 2), 16)]; }
+  const a = rgb(h);
+  let best = 'purple';
+  let bestD = Infinity;
+  EVENT_COLORS.forEach(function (c) {
+    const b = rgb(c.hex);
+    const d = Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2);
+    if (d < bestD) { bestD = d; best = c.key; }
+  });
+  return best;
+}
+
+function defaultHexForTag(tag) {
+  return colorByKey(TAG_DEFAULT_KEY[tag] || 'purple').hex;
+}
+
+// "태그|#RRGGBB", "#RRGGBB", palette key, or legacy Korean tag → { tag, hex, key }
+function parseColorTag(raw) {
+  const value = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!value) return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+  if (value.indexOf('|') !== -1) {
+    const parts = value.split('|');
+    const rawTag = parts[0].trim();
+    const tag = TAG_DEFAULT_KEY[rawTag] ? rawTag : '일상';
+    const hex = normalizeHex(parts[1]) || defaultHexForTag(tag);
+    return { tag: tag, hex: hex, key: colorKeyOfHex(hex) };
+  }
+  const bare = normalizeHex(value);
+  if (bare) return { tag: '일상', hex: bare, key: colorKeyOfHex(bare) };
+  const lower = value.toLowerCase();
+  for (let i = 0; i < EVENT_COLORS.length; i++) {
+    if (EVENT_COLORS[i].key === lower) return { tag: '일상', hex: EVENT_COLORS[i].hex, key: lower };
+  }
+  if (TAG_DEFAULT_KEY[value]) return { tag: value, hex: defaultHexForTag(value), key: TAG_DEFAULT_KEY[value] };
+  return { tag: '일상', hex: defaultHexForTag('일상'), key: 'purple' };
+}
+
+function pillTextColor(hex) {
+  const h = normalizeHex(hex) || defaultHexForTag('일상');
+  const r = parseInt(h.substr(1, 2), 16) / 255;
+  const g = parseInt(h.substr(3, 2), 16) / 255;
+  const b = parseInt(h.substr(5, 2), 16) / 255;
+  function ch(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  const lum = 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+  return (1.05 / (lum + 0.05)) >= 4.0 ? '#FFFFFF' : '#1F1B22';
+}
+
 function tagColor(tag) {
-  return TAG_COLORS[tag] || TAG_COLORS['일상'];
+  return parseColorTag(tag).hex;
 }
 
 // ---------------------- data layer ----------------------
@@ -333,6 +404,87 @@ function addDayCell(row, opts) {
   }
 }
 
+function addEventPill(cell, cellW, ev, muted) {
+  const parsed = parseColorTag(ev.colorTag);
+  const pillH = Math.max(9, fs(7) + 4);
+  const pill = cell.addStack();
+  pill.layoutHorizontally();
+  pill.centerAlignContent();
+  pill.size = new Size(Math.max(10, cellW - 2), pillH);
+  pill.cornerRadius = 3;
+  pill.backgroundColor = color(parsed.hex, muted ? 0.62 : 1);
+  pill.addSpacer(2);
+  const label = pill.addText(ev.title);
+  label.font = Font.boldSystemFont(fs(6.5));
+  label.textColor = color(pillTextColor(parsed.hex));
+  label.lineLimit = 1;
+  label.minimumScaleFactor = 0.7;
+  pill.addSpacer(2);
+}
+
+function addMorePill(cell, cellW, count) {
+  const pillH = Math.max(9, fs(7) + 4);
+  const pill = cell.addStack();
+  pill.layoutHorizontally();
+  pill.centerAlignContent();
+  pill.size = new Size(Math.max(10, cellW - 2), pillH);
+  pill.cornerRadius = 3;
+  pill.backgroundColor = color('#6E787F');
+  pill.addSpacer(2);
+  const label = pill.addText('+' + count);
+  label.font = Font.boldSystemFont(fs(6.5));
+  label.textColor = color('#FFFFFF');
+  label.lineLimit = 1;
+  pill.addSpacer(2);
+}
+
+function addDayCellWithPills(row, opts) {
+  const cell = row.addStack();
+  cell.layoutVertically();
+  cell.size = new Size(opts.cellW, opts.cellH);
+  cell.spacing = 1;
+
+  // Day number (today highlighted as a filled circle)
+  const numSize = Math.max(13, fs(opts.fontSize) + 3);
+  const numWrap = cell.addStack();
+  numWrap.layoutHorizontally();
+  numWrap.centerAlignContent();
+  numWrap.addSpacer();
+  const numStack = numWrap.addStack();
+  numStack.layoutHorizontally();
+  numStack.centerAlignContent();
+  numStack.size = new Size(numSize, numSize);
+  numStack.cornerRadius = numSize / 2;
+  if (opts.isToday) numStack.backgroundColor = color(COLORS.todayBg);
+  numStack.addSpacer();
+  const dayText = numStack.addText(String(opts.dayNum));
+  dayText.font = opts.isToday ? Font.boldSystemFont(fs(opts.fontSize)) : Font.systemFont(fs(opts.fontSize));
+  if (opts.isToday) {
+    dayText.textColor = color(COLORS.todayText);
+  } else if (opts.isDim) {
+    dayText.textColor = color(COLORS.textLight);
+  } else if (opts.dow === 0) {
+    dayText.textColor = color(COLORS.sunday);
+  } else if (opts.dow === 6) {
+    dayText.textColor = color(COLORS.saturday);
+  } else {
+    dayText.textColor = color(COLORS.textDark);
+  }
+  numStack.addSpacer();
+  numWrap.addSpacer();
+
+  // Up to 2 colored pill bars with the event title (3+ → first title + "+N")
+  const evs = opts.events || [];
+  if (evs.length > 0) {
+    addEventPill(cell, opts.cellW, evs[0], opts.isDim);
+    if (evs.length === 2) {
+      addEventPill(cell, opts.cellW, evs[1], opts.isDim);
+    } else if (evs.length > 2) {
+      addMorePill(cell, opts.cellW, evs.length - 1);
+    }
+  }
+}
+
 function addMonthGrid(parent, year, month, eventsByDate, opts) {
   const first = new Date(year, month, 1);
   const startOffset = first.getDay();
@@ -346,19 +498,36 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
       const d = new Date(year, month, 1 - startOffset + cellIndex);
       const ds = dateStr(d);
       const dim = d.getMonth() !== month || d.getFullYear() !== year;
-      const dayEvents = dim ? [] : (eventsByDate[ds] || []);
-      const dotColors = dayEvents.slice(0, 3).map(function (e) { return tagColor(e.colorTag); });
-      addDayCell(row, {
-        dayNum: d.getDate(),
-        isToday: ds === today,
-        isDim: dim,
-        dow: d.getDay(),
-        dotColors: dotColors,
-        cellW: opts.cellW,
-        cellH: opts.cellH,
-        fontSize: opts.fontSize,
-        showDots: opts.showDots
+      const dayEvents = (eventsByDate[ds] || []).slice().sort(function (a, b) {
+        const at = a.time || '';
+        const bt = b.time || '';
+        return at < bt ? -1 : at > bt ? 1 : 0;
       });
+      if (opts.showPills) {
+        addDayCellWithPills(row, {
+          dayNum: d.getDate(),
+          isToday: ds === today,
+          isDim: dim,
+          dow: d.getDay(),
+          events: dayEvents,
+          cellW: opts.cellW,
+          cellH: opts.cellH,
+          fontSize: opts.fontSize
+        });
+      } else {
+        const dotColors = dayEvents.slice(0, 3).map(function (e) { return tagColor(e.colorTag); });
+        addDayCell(row, {
+          dayNum: d.getDate(),
+          isToday: ds === today,
+          isDim: dim,
+          dow: d.getDay(),
+          dotColors: dotColors,
+          cellW: opts.cellW,
+          cellH: opts.cellH,
+          fontSize: opts.fontSize,
+          showDots: opts.showDots
+        });
+      }
     }
     row.addSpacer();
   }
@@ -452,10 +621,10 @@ function buildLargeWidget(events, info) {
 
   addWeekdayRow(card, 40, 9);
   addMonthGrid(card, now.getFullYear(), now.getMonth(), byDate, {
-    cellW: 40, cellH: 27, fontSize: 11, showDots: true
+    cellW: 40, cellH: 34, fontSize: 10, showDots: false, showPills: true
   });
   card.addSpacer(4);
-  addUpcomingList(card, upcomingEvents(events), 3, '다가오는 일정 ♥', false);
+  addUpcomingList(card, upcomingEvents(events), 2, '다가오는 일정 ♥', false);
 
   if (!info.configured || info.fromCache || info.error) {
     widget.addSpacer(3);

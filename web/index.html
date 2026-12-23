@@ -21,6 +21,23 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Opening splash overlay (private photo stays on this device in localStorage) -->
+  <div id="splash-overlay" class="splash-overlay hidden" aria-hidden="true">
+    <div id="splash-photo-wrap" class="splash-photo-wrap">
+      <img id="splash-photo" class="splash-photo" alt="오프닝 사진" />
+      <div class="splash-shade"></div>
+      <div class="splash-caption">
+        <div class="splash-title">초르핸일기장♥</div>
+        <div class="splash-sub">우리 둘만의 소소한 기록 ♡</div>
+      </div>
+    </div>
+    <div id="splash-fallback" class="splash-fallback">
+      <div class="splash-heart">♥</div>
+      <div class="splash-fallback-title">초르핸일기장♥</div>
+      <div class="splash-fallback-sub">우리 둘만의 소소한 기록 ♡</div>
+    </div>
+  </div>
+
   <div id="app">
     <!-- Header -->
     <header class="app-header">
@@ -127,6 +144,20 @@
         </div>
 
         <div class="card settings-card">
+          <h3>오프닝 사진 ♥</h3>
+          <p class="muted small">앱을 열 때 우리 사진이 잠깐 반짝 나타났다가 사라져요 (이 아이폰에만 저장)</p>
+          <div id="splash-preview-wrap"></div>
+          <div class="btn-row">
+            <label class="btn primary pill file-btn" for="splash-input">사진 고르기</label>
+            <input id="splash-input" type="file" accept="image/*" hidden />
+            <button type="button" class="btn outline pill small-btn" id="splash-preview-btn">미리보기</button>
+            <button type="button" class="btn outline danger pill small-btn hidden" id="splash-delete-btn">삭제</button>
+          </div>
+          <label class="switch-row"><span>오프닝 화면 켜기</span><input type="checkbox" id="splash-enabled-toggle" /></label>
+          <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). 사진을 고르지 않으면 귀여운 하트 화면이 나오고, 화면을 탭하면 바로 넘어가요.</p>
+        </div>
+
+        <div class="card settings-card">
           <h3>데이터 관리 ♥</h3>
           <p class="muted small">샘플은 눈에 띄지 않게 지우면 돼요</p>
           <div class="btn-row">
@@ -137,7 +168,7 @@
 
         <div class="card settings-card">
           <h3>앱 정보 ♥</h3>
-          <p class="small"><b>초르핸일기장♥ v1.0.0 (PWA)</b></p>
+          <p class="small"><b>초르핸일기장♥ v1.2.0 (PWA)</b></p>
           <p class="muted small">우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록<br />Offline-first + Supabase 실시간 동기화 (WebSocket)</p>
           <p class="rose small bold">Made with ♥ for 초르 &amp; 핸</p>
         </div>

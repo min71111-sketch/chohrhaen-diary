@@ -15,18 +15,24 @@ import com.chohrhaen.diary.MainActivity
 import com.chohrhaen.diary.R
 import com.chohrhaen.diary.data.AppSettings
 import com.chohrhaen.diary.data.ColorPalette
+import com.chohrhaen.diary.data.DiaryEvent
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.SettingsStore
 import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Classic AppWidgetProvider + RemoteViews monthly calendar widget (4x3+, resizable).
- * Uses 42 static cells (cell_0..cell_41 + cell_N_event) so no RemoteViewsService is needed.
- * Tapping the widget opens the app on the Calendar tab; ‹ › change month; title resets to this month.
+ * Classic AppWidgetProvider + RemoteViews monthly calendar widget (v1.2.0 — Samsung Calendar style).
+ *
+ * 42 static cells (cell_0..cell_41) with two event pill slots each (cell_N_ev1 / cell_N_ev2):
+ *   - Day number (adjacent month days dimmed)
+ *   - Up to 2 rounded color pills showing the event title (white bold text, 1 line, ellipsis)
+ *   - 3+ events → first title + "+N" pill
+ *   - Floating "+" button (widget_add_btn) opens the app directly to the add-event dialog
  *
  * Settings tab → "위젯 꾸미기": 글자 크기(widgetFontScale), 테마(widgetTheme: light/dark/system),
  * 배경 투명도(widgetBgAlpha: 100/85/70) 를 SharedPreferences 에서 읽어 위젯에 반영한다.
+ * Event pill color comes from `color_tag` ("태그|#RRGGBB" or legacy tag) — parsed by ColorPalette.
  */
 class CalendarWidgetProvider : AppWidgetProvider() {
 
@@ -78,19 +84,22 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         const val ACTION_RESET_MONTH = "com.chohrhaen.diary.widget.ACTION_RESET_MONTH"
         private const val CELL_COUNT = 42
 
-        // 다크(차콜) 팔레트 — 파스텔 핑크 아이덴티티 유지, 눈이 편안한 톤
+        // 다크(차콜) 팔레트 — 삼성 캘린더 스타일의 여백 있는 다크 그리드
         private const val DARK_BG_HEX = "#1F1B22"
+        private const val DARK_TODAY_TEXT_HEX = "#1F1B22"
         private const val DARK_PRIMARY_TEXT_HEX = "#F6EDF2"
         private const val DARK_SECONDARY_TEXT_HEX = "#B7A7B2"
         private const val DARK_ACCENT_ROSE_HEX = "#FF8FB1"
         private const val DARK_SATURDAY_HEX = "#8FB2F0"
 
-        // 라이트(크림) 팔레트 — 기존 색 그대로
+        // 라이트(크림) 팔레트
         private const val LIGHT_ACCENT_ROSE_HEX = "#F06292"
         private const val LIGHT_PRIMARY_TEXT_HEX = "#4A3B42"
         private const val LIGHT_SECONDARY_TEXT_HEX = "#9A8A92"
         private const val LIGHT_SATURDAY_HEX = "#7E9BD6"
-        private const val LIGHT_FOOTER_TITLE_HEX = "#FF9EB5"
+        private const val LIGHT_BG_HEX = "#FFFDFB"
+
+        private const val CHROME_DP = 6 + 6 + 24 + 15 // root padding + header + weekday row
 
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
@@ -105,8 +114,6 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
             val options = manager.getAppWidgetOptions(widgetId)
             val minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-            val showFooter = minHeightDp >= 220
-            views.setViewVisibility(R.id.widget_footer, if (showFooter) View.VISIBLE else View.GONE)
 
             // ---- 위젯 꾸미기 설정: 글자 크기 · 테마 · 배경 투명도 ----
             val fontScale = AppSettings.normalizeFontScale(settings.widgetFontScale)
@@ -124,25 +131,35 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val saturdayColor = Color.parseColor(if (isDark) DARK_SATURDAY_HEX else LIGHT_SATURDAY_HEX)
             val primaryText = Color.parseColor(if (isDark) DARK_PRIMARY_TEXT_HEX else LIGHT_PRIMARY_TEXT_HEX)
             val secondaryText = Color.parseColor(if (isDark) DARK_SECONDARY_TEXT_HEX else LIGHT_SECONDARY_TEXT_HEX)
-            val dimTarget = Color.parseColor(if (isDark) DARK_BG_HEX else "#FFFFFF")
-            val footerTitleColor = if (isDark) accentRose else Color.parseColor(LIGHT_FOOTER_TITLE_HEX)
+            val dimTarget = Color.parseColor(if (isDark) DARK_BG_HEX else LIGHT_BG_HEX)
 
             views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
+            views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context, openAddEvent = false))
 
-            views.setTextViewText(R.id.widget_month_title, "♡ ${displayedMonth.year}년 ${displayedMonth.monthValue}월")
+            views.setTextViewText(R.id.widget_month_title, "${displayedMonth.year}년 ${displayedMonth.monthValue}월")
             views.setTextViewTextSize(R.id.widget_month_title, TypedValue.COMPLEX_UNIT_SP, 13f * fontScale)
-            views.setTextColor(R.id.widget_month_title, accentRose)
+            views.setTextColor(R.id.widget_month_title, primaryText)
             views.setOnClickPendingIntent(R.id.widget_month_title, broadcastPendingIntent(context, ACTION_RESET_MONTH, 101))
 
-            views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
             views.setInt(R.id.widget_prev, "setBackgroundResource", navBtnRes)
             views.setTextViewTextSize(R.id.widget_prev, TypedValue.COMPLEX_UNIT_SP, 14f * fontScale)
-            views.setTextColor(R.id.widget_prev, accentRose)
+            views.setTextColor(R.id.widget_prev, if (isDark) primaryText else accentRose)
             views.setOnClickPendingIntent(R.id.widget_prev, broadcastPendingIntent(context, ACTION_PREV_MONTH, 102))
+
             views.setInt(R.id.widget_next, "setBackgroundResource", navBtnRes)
             views.setTextViewTextSize(R.id.widget_next, TypedValue.COMPLEX_UNIT_SP, 14f * fontScale)
-            views.setTextColor(R.id.widget_next, accentRose)
+            views.setTextColor(R.id.widget_next, if (isDark) primaryText else accentRose)
             views.setOnClickPendingIntent(R.id.widget_next, broadcastPendingIntent(context, ACTION_NEXT_MONTH, 103))
+
+            // 플로팅 + 버튼 → 앱 캘린더 탭 + 일정 추가 다이얼로그
+            views.setInt(
+                R.id.widget_add_btn,
+                "setBackgroundResource",
+                if (isDark) R.drawable.widget_add_btn_dark else R.drawable.widget_add_btn
+            )
+            views.setTextColor(R.id.widget_add_btn, if (isDark) accentRose else Color.WHITE)
+            views.setTextViewTextSize(R.id.widget_add_btn, TypedValue.COMPLEX_UNIT_SP, (17f * fontScale).coerceAtMost(18f))
+            views.setOnClickPendingIntent(R.id.widget_add_btn, openAppPendingIntent(context, openAddEvent = true))
 
             val res = context.resources
             val pkg = context.packageName
@@ -169,10 +186,26 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val nextMonth = displayedMonth.plusMonths(1)
             val todayStr = today.toString()
 
+            // 5주 안에 끝나는 달은 6번째 주를 숨겨서 삼성 캘린더처럼 시원한 여백 확보
+            val weekRows = if (startOffset + daysInMonth <= 35) 5 else 6
+            val sixthRowId = res.getIdentifier("widget_week_row_5", "id", pkg)
+            if (sixthRowId != 0) {
+                views.setViewVisibility(sixthRowId, if (weekRows == 5) View.GONE else View.VISIBLE)
+            }
+
+            val availableDp = (minHeightDp - CHROME_DP).coerceAtLeast(110)
+            val rowHeightDp = availableDp / weekRows
+            // 한 칸에 날짜(18dp) + 알약 2줄(약 11dp×2)이 들어갈 높이가 될 때만 2번째 알약 표시
+            val showSecondPill = rowHeightDp >= (40f * fontScale).toInt().coerceAtLeast(32)
+
+            val dayTextSize = 10f * fontScale
+            val pillTextSize = 7f * fontScale
+
             for (cellIndex in 0 until CELL_COUNT) {
                 val dayId = res.getIdentifier("cell_$cellIndex", "id", pkg)
-                val eventId = res.getIdentifier("cell_${cellIndex}_event", "id", pkg)
-                if (dayId == 0 || eventId == 0) continue
+                val ev1Id = res.getIdentifier("cell_${cellIndex}_ev1", "id", pkg)
+                val ev2Id = res.getIdentifier("cell_${cellIndex}_ev2", "id", pkg)
+                if (dayId == 0 || ev1Id == 0 || ev2Id == 0) continue
 
                 val dayNum = cellIndex - startOffset + 1
                 val date: LocalDate? = when {
@@ -189,8 +222,8 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 if (date == null) {
                     views.setTextViewText(dayId, "")
                     views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_normal)
-                    views.setTextViewText(eventId, "")
-                    views.setViewVisibility(eventId, View.INVISIBLE)
+                    views.setViewVisibility(ev1Id, View.GONE)
+                    views.setViewVisibility(ev2Id, View.GONE)
                     continue
                 }
 
@@ -200,10 +233,15 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 val isToday = dateStr == todayStr
 
                 views.setTextViewText(dayId, date.dayOfMonth.toString())
-                views.setTextViewTextSize(dayId, TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
+                views.setTextViewTextSize(dayId, TypedValue.COMPLEX_UNIT_SP, dayTextSize)
                 if (isToday) {
-                    views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_today)
-                    views.setTextColor(dayId, Color.WHITE)
+                    if (isDark) {
+                        views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_today_dark)
+                        views.setTextColor(dayId, Color.parseColor(DARK_TODAY_TEXT_HEX))
+                    } else {
+                        views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_today)
+                        views.setTextColor(dayId, Color.WHITE)
+                    }
                 } else {
                     views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_normal)
                     val baseColor = when (dow) {
@@ -211,62 +249,73 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                         6 -> saturdayColor
                         else -> primaryText
                     }
-                    val color = if (inDisplayedMonth) baseColor else blendWith(baseColor, dimTarget, 0.45f)
+                    val color = if (inDisplayedMonth) baseColor else blendWith(baseColor, dimTarget, 0.5f)
                     views.setTextColor(dayId, color)
                 }
 
-                val dayEvents = if (inDisplayedMonth) {
-                    eventsByDate[dateStr].orEmpty().sortedBy { it.time }
-                } else {
-                    emptyList()
-                }
+                // 이전/다음 달 칸에도 일정 알약을 그대로 보여줘요 (삼성 캘린더처럼)
+                val dayEvents = eventsByDate[dateStr].orEmpty().sortedBy { it.time }
 
-                if (dayEvents.isNotEmpty()) {
+                if (dayEvents.isEmpty()) {
+                    views.setViewVisibility(ev1Id, View.GONE)
+                    views.setViewVisibility(ev2Id, View.GONE)
+                } else {
                     val first = dayEvents.first()
-                    val label = if (dayEvents.size > 1) {
-                        "${first.title.take(3)} +${dayEvents.size - 1}"
-                    } else {
-                        first.title.take(4)
-                    }
-                    views.setTextViewText(eventId, label)
-                    views.setTextViewTextSize(eventId, TypedValue.COMPLEX_UNIT_SP, 7f * fontScale)
-                    views.setTextColor(eventId, Color.parseColor(ColorPalette.tagColorHex(first.colorTag)))
-                    views.setViewVisibility(eventId, View.VISIBLE)
-                } else {
-                    views.setTextViewText(eventId, "")
-                    views.setViewVisibility(eventId, View.INVISIBLE)
-                }
-            }
-
-            // 하단 "다가오는 일정" 영역 글자 크기·색
-            views.setTextViewTextSize(R.id.widget_footer_title, TypedValue.COMPLEX_UNIT_SP, 8f * fontScale)
-            views.setTextColor(R.id.widget_footer_title, footerTitleColor)
-            views.setTextViewTextSize(R.id.widget_events_list, TypedValue.COMPLEX_UNIT_SP, 8f * fontScale)
-            views.setTextColor(R.id.widget_events_list, primaryText)
-
-            if (showFooter) {
-                val upcoming = events
-                    .filter { it.date >= todayStr }
-                    .sortedWith(compareBy({ it.date }, { it.time }))
-                    .take(2)
-                val footerText = if (upcoming.isEmpty()) {
-                    "다가오는 일정이 없어요 ♥"
-                } else {
-                    upcoming.joinToString("\n") { event ->
-                        val date = parseDate(event.date)
-                        val label = when {
-                            date == null -> event.date
-                            date == today -> "오늘"
-                            date == today.plusDays(1) -> "내일"
-                            else -> "${date.monthValue}/${date.dayOfMonth}"
+                    bindPill(views, ev1Id, first, pillTextSize, muted = !inDisplayedMonth)
+                    if (dayEvents.size > 1 && showSecondPill) {
+                        if (dayEvents.size > 2) {
+                            bindMorePill(views, ev2Id, "+${dayEvents.size - 1}", pillTextSize)
+                        } else {
+                            bindPill(views, ev2Id, dayEvents[1], pillTextSize, muted = !inDisplayedMonth)
                         }
-                        "$label ♥ ${event.title.take(14)}"
+                    } else {
+                        views.setViewVisibility(ev2Id, View.GONE)
                     }
                 }
-                views.setTextViewText(R.id.widget_events_list, footerText)
             }
 
             manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun bindPill(
+            views: RemoteViews,
+            pillId: Int,
+            event: DiaryEvent,
+            textSizeSp: Float,
+            muted: Boolean
+        ) {
+            val drawableRes = R.drawable.widget_pill_gray
+            val drawableId = resolvePillDrawable(event.colorTag, drawableRes)
+            val hex = ColorPalette.pillHex(event.colorTag)
+            val textHex = ColorPalette.textColorForHex(hex)
+            views.setTextViewText(pillId, event.title)
+            views.setTextViewTextSize(pillId, TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+            views.setInt(pillId, "setBackgroundResource", drawableId)
+            val textColor = Color.parseColor(textHex)
+            views.setTextColor(pillId, if (muted) blendWith(textColor, Color.parseColor("#FFFDFB"), 0.28f) else textColor)
+            views.setViewVisibility(pillId, View.VISIBLE)
+        }
+
+        private fun bindMorePill(views: RemoteViews, pillId: Int, label: String, textSizeSp: Float) {
+            views.setTextViewText(pillId, label)
+            views.setTextViewTextSize(pillId, TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+            views.setInt(pillId, "setBackgroundResource", R.drawable.widget_pill_more)
+            views.setTextColor(pillId, Color.WHITE)
+            views.setViewVisibility(pillId, View.VISIBLE)
+        }
+
+        private fun resolvePillDrawable(colorTag: String, fallback: Int): Int {
+            return when (ColorPalette.parseColorTag(colorTag).colorKey) {
+                "green" -> R.drawable.widget_pill_green
+                "pink" -> R.drawable.widget_pill_pink
+                "coral" -> R.drawable.widget_pill_coral
+                "blue" -> R.drawable.widget_pill_blue
+                "purple" -> R.drawable.widget_pill_purple
+                "orange" -> R.drawable.widget_pill_orange
+                "teal" -> R.drawable.widget_pill_teal
+                "gray" -> R.drawable.widget_pill_gray
+                else -> fallback
+            }
         }
 
         private fun widgetBackgroundRes(isDark: Boolean, alpha: Int): Int {
@@ -285,14 +334,6 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun parseDate(value: String): LocalDate? {
-            return try {
-                LocalDate.parse(value)
-            } catch (_: Exception) {
-                null
-            }
-        }
-
         private fun blendWith(color: Int, target: Int, ratio: Float): Int {
             val r = ratio.coerceIn(0f, 1f)
             val red = (Color.red(color) * (1f - r) + Color.red(target) * r).toInt().coerceIn(0, 255)
@@ -301,14 +342,15 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             return Color.rgb(red, green, blue)
         }
 
-        private fun openAppPendingIntent(context: Context): PendingIntent {
+        private fun openAppPendingIntent(context: Context, openAddEvent: Boolean): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(MainActivity.EXTRA_OPEN_TAB, MainActivity.TAB_CALENDAR)
+                if (openAddEvent) putExtra(MainActivity.EXTRA_OPEN_ADD_EVENT, true)
             }
             return PendingIntent.getActivity(
                 context,
-                100,
+                if (openAddEvent) 104 else 100,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

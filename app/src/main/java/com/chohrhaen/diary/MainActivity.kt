@@ -44,6 +44,7 @@ import com.chohrhaen.diary.ui.CalendarScreen
 import com.chohrhaen.diary.ui.MemoScreen
 import com.chohrhaen.diary.ui.PhotoScreen
 import com.chohrhaen.diary.ui.SettingsScreen
+import com.chohrhaen.diary.ui.SplashOverlay
 import com.chohrhaen.diary.ui.theme.ChohrhaenTheme
 import com.chohrhaen.diary.ui.theme.CreamBg
 import com.chohrhaen.diary.ui.theme.PinkSoft
@@ -52,9 +53,11 @@ import com.chohrhaen.diary.ui.theme.TextSoft
 import com.chohrhaen.diary.widget.WidgetUpdater
 import kotlinx.coroutines.launch
 
+private data class TabRequest(val index: Int, val openAddEvent: Boolean, val stamp: Long)
+
 class MainActivity : ComponentActivity() {
 
-    private val tabRequest = mutableStateOf<Pair<Int, Long>?>(null)
+    private val tabRequest = mutableStateOf<TabRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,16 +70,38 @@ class MainActivity : ComponentActivity() {
             ChohrhaenTheme {
                 val request = tabRequest.value
                 var selectedTab by rememberSaveable { mutableStateOf(0) }
+                var addEventTrigger by remember { mutableStateOf(0L) }
+                var splashVisible by remember {
+                    mutableStateOf(SettingsStore(applicationContext).load().splashEnabled)
+                }
+                var splashRunId by remember { mutableStateOf(0) }
+
                 LaunchedEffect(request) {
                     if (request != null) {
-                        selectedTab = request.first
+                        selectedTab = request.index
+                        if (request.openAddEvent) addEventTrigger = request.stamp
                         tabRequest.value = null
                     }
                 }
-                MainApp(
-                    selectedTab = selectedTab,
-                    onSelectTab = { index -> selectedTab = index }
-                )
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    MainApp(
+                        selectedTab = selectedTab,
+                        onSelectTab = { index -> selectedTab = index },
+                        addEventTrigger = addEventTrigger,
+                        onAddEventHandled = { addEventTrigger = 0L },
+                        onPreviewSplash = {
+                            splashRunId += 1
+                            splashVisible = true
+                        }
+                    )
+                    if (splashVisible) {
+                        SplashOverlay(
+                            runId = splashRunId,
+                            onFinished = { splashVisible = false }
+                        )
+                    }
+                }
             }
         }
     }
@@ -106,18 +131,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val tab = intent?.getStringExtra(EXTRA_OPEN_TAB) ?: return
+        if (intent == null) return
+        val tab = intent.getStringExtra(EXTRA_OPEN_TAB) ?: return
         val index = when (tab) {
             TAB_MEMOS -> 1
             TAB_PHOTOS -> 2
             TAB_SETTINGS -> 3
             else -> 0
         }
-        tabRequest.value = index to System.currentTimeMillis()
+        val openAddEvent = intent.getBooleanExtra(EXTRA_OPEN_ADD_EVENT, false)
+        tabRequest.value = TabRequest(index, openAddEvent, System.currentTimeMillis())
     }
 
     companion object {
         const val EXTRA_OPEN_TAB = "extra_open_tab"
+        const val EXTRA_OPEN_ADD_EVENT = "extra_open_add_event"
         const val TAB_CALENDAR = "calendar"
         const val TAB_MEMOS = "memos"
         const val TAB_PHOTOS = "photos"
@@ -128,7 +156,13 @@ class MainActivity : ComponentActivity() {
 private data class DiaryTab(val index: Int, val label: String, val icon: ImageVector)
 
 @Composable
-private fun MainApp(selectedTab: Int, onSelectTab: (Int) -> Unit) {
+private fun MainApp(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    addEventTrigger: Long,
+    onAddEventHandled: () -> Unit,
+    onPreviewSplash: () -> Unit
+) {
     val context = LocalContext.current
     val repo = remember { DiaryRepository.getInstance(context.applicationContext) }
     val tabs = listOf(
@@ -175,8 +209,17 @@ private fun MainApp(selectedTab: Int, onSelectTab: (Int) -> Unit) {
             when (selectedTab) {
                 1 -> MemoScreen(repo = repo, modifier = Modifier.fillMaxSize())
                 2 -> PhotoScreen(repo = repo, modifier = Modifier.fillMaxSize())
-                3 -> SettingsScreen(repo = repo, modifier = Modifier.fillMaxSize())
-                else -> CalendarScreen(repo = repo, modifier = Modifier.fillMaxSize())
+                3 -> SettingsScreen(
+                    repo = repo,
+                    modifier = Modifier.fillMaxSize(),
+                    onPreviewSplash = onPreviewSplash
+                )
+                else -> CalendarScreen(
+                    repo = repo,
+                    modifier = Modifier.fillMaxSize(),
+                    addEventTrigger = addEventTrigger,
+                    onAddEventHandled = onAddEventHandled
+                )
             }
         }
     }
