@@ -39,6 +39,9 @@
   ];
   var TAG_DEFAULT_KEY = { '데이트': 'pink', '기념일': 'coral', '여행': 'blue', '병원': 'green', '일상': 'purple' };
   var SPLASH_PHOTO_KEY = 'chohrhaen_splash_photo_v1';
+  var BG_PHOTO_KEY = 'chohrhaen_bg_photo_v1';
+  var DDAY_TITLE = '__DDAY__';
+  var DDAY_EMOJIS = ['♥', '💍', '🎂', '✈️', '🎉', '🌸'];
 
   var state = {
     settings: loadSettings(),
@@ -51,7 +54,9 @@
     pendingPhotoBlobs: {},
     realtimeStatus: 'disconnected',
     syncMessage: '',
-    syncing: false
+    syncing: false,
+    supabaseExpanded: false,
+    todayBannerDismissed: false
   };
 
   var realtime = {
@@ -221,9 +226,149 @@
     toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2400);
   }
 
+  /* ---------------- v1.3.0: holidays · D-Day · background photo helpers ---------------- */
+  function holidayName(dateStr) {
+    try {
+      if (typeof window.chohrhaenHolidayName === 'function') return window.chohrhaenHolidayName(dateStr) || '';
+      var map = window.CHOHRHAEN_HOLIDAYS || {};
+      return map[String(dateStr || '').trim()] || '';
+    } catch (e) { return ''; }
+  }
+
+  function isDdayMemo(m) { return !!m && m.title === DDAY_TITLE; }
+
+  function parseDdayMemo(m) {
+    if (!isDdayMemo(m)) return null;
+    try {
+      var rec = JSON.parse(m.body || '{}');
+      if (!rec || !rec.label || !rec.date) return null;
+      return {
+        id: m.id, label: String(rec.label), date: String(rec.date),
+        mode: rec.mode === 'until' ? 'until' : 'since',
+        emoji: rec.emoji ? String(rec.emoji) : '♥'
+      };
+    } catch (e) { return null; }
+  }
+
+  function listDdays() {
+    return state.data.memos
+      .filter(function (m) { return !m.deleted && isDdayMemo(m); })
+      .map(parseDdayMemo)
+      .filter(function (r) { return !!r; })
+      .sort(function (a, b) {
+        var am = a.mode === 'since' ? 0 : 1;
+        var bm = b.mode === 'since' ? 0 : 1;
+        if (am !== bm) return am - bm;
+        return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+      });
+  }
+
+  function ddayBadge(rec) {
+    if (!rec || !parseDateStr(rec.date)) return '';
+    var diff = daysBetween(todayStr(), rec.date);
+    if (rec.mode === 'until') {
+      if (diff === 0) return 'D-DAY';
+      return diff > 0 ? ('D-' + diff) : ('D+' + (-diff));
+    }
+    return diff > 0 ? ('D-' + diff) : ('+' + (-diff + 1) + '일');
+  }
+
+  function saveDday(originalId, rec) {
+    var id = originalId || ('dday-' + uid());
+    saveMemo(originalId || null, {
+      id: id,
+      title: DDAY_TITLE,
+      body: JSON.stringify({ label: rec.label, date: rec.date, mode: rec.mode, emoji: rec.emoji || '♥' }),
+      items: [],
+      checklistMode: false,
+      pinned: false,
+      author: state.settings.myNickname || '초르'
+    });
+  }
+
+  function supabaseConfigured() {
+    var s = state.settings;
+    return !!(s.supabaseUrl && s.supabaseAnonKey && s.coupleCode && /^https?:\/\//.test(s.supabaseUrl));
+  }
+
+  /* ---------------- v1.3.0: in-app background photo (device-private) ---------------- */
+  function loadBgPhoto() {
+    try { return localStorage.getItem(BG_PHOTO_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveBgPhoto(dataUrl) {
+    try { localStorage.setItem(BG_PHOTO_KEY, dataUrl); return true; } catch (e) { return false; }
+  }
+  function removeBgPhoto() {
+    try { localStorage.removeItem(BG_PHOTO_KEY); } catch (e) {}
+  }
+  function bgOverlayAlpha(mode) {
+    if (mode === 'soft') return 0.84;
+    if (mode === 'clear') return 0.52;
+    return 0.70;
+  }
+  function applyBgPhotoToBody() {
+    var photo = loadBgPhoto();
+    var body = document.body;
+    if (!body) return;
+    if (photo) {
+      body.classList.add('has-bg-photo');
+      body.style.setProperty('--bg-photo', 'url("' + photo + '")');
+      body.style.setProperty('--bg-overlay', 'rgba(255, 249, 245, ' + bgOverlayAlpha(state.settings.bgMode) + ')');
+    } else {
+      body.classList.remove('has-bg-photo');
+      body.style.removeProperty('--bg-photo');
+      body.style.removeProperty('--bg-overlay');
+    }
+  }
+  function renderBgSettings() {
+    var photo = loadBgPhoto();
+    var wrap = byId('bg-preview-wrap');
+    if (wrap) {
+      wrap.innerHTML = photo
+        ? '<img class="bg-setting-thumb" src="' + photo + '" alt="앱 배경사진 미리보기" />'
+        : '<div class="bg-setting-empty">아직 배경사진이 없어요 ♡<br />사진을 고르면 앱 화면 뒤에 은은하게 비춰요</div>';
+    }
+    var delBtn = byId('bg-delete-btn');
+    if (delBtn) delBtn.classList.toggle('hidden', !photo);
+    var mode = state.settings.bgMode || 'normal';
+    var chips = byId('bg-mode-chips');
+    if (chips) {
+      chips.innerHTML = [['soft', '은은하게'], ['normal', '보통'], ['clear', '선명하게']].map(function (m) {
+        var sel = mode === m[0];
+        var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+        return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-bg-mode="' + m[0] + '" style="' + style + '">' + m[1] + '</button>';
+      }).join('');
+    }
+  }
+  function handleBgFile(file) {
+    if (!file) return;
+    compressSplashPhoto(file).then(function (dataUrl) {
+      var ok = saveBgPhoto(dataUrl);
+      if (!ok) {
+        compressSplashPhoto(file, 0.62).then(function (again) {
+          if (saveBgPhoto(again)) {
+            applyBgPhotoToBody();
+            renderBgSettings();
+            showToast('앱 배경사진을 저장했어요 ♥ (이 기기에만 보관)');
+          } else {
+            showToast('저장 공간이 부족해서 사진을 넣지 못했어요 ㅠㅠ');
+          }
+        }).catch(function () { showToast('사진을 불러오지 못했어요 ㅠㅠ'); });
+        return;
+      }
+      applyBgPhotoToBody();
+      renderBgSettings();
+      showToast('앱 배경사진을 저장했어요 ♥ (이 기기에만 보관)');
+    }).catch(function (err) {
+      showToast(err && err.message ? err.message : '사진을 불러오지 못했어요 ㅠㅠ');
+    });
+    var input = byId('bg-input');
+    if (input) input.value = '';
+  }
+
   /* ---------------- settings / data persistence ---------------- */
   function loadSettings() {
-    var base = { supabaseUrl: '', supabaseAnonKey: '', coupleCode: DEFAULT_COUPLE, myNickname: '초르', lastSyncAt: 0, splashEnabled: true };
+    var base = { supabaseUrl: '', supabaseAnonKey: '', coupleCode: DEFAULT_COUPLE, myNickname: '초르', lastSyncAt: 0, splashEnabled: true, bgMode: 'normal' };
     try {
       var raw = localStorage.getItem(STORAGE_SETTINGS);
       if (!raw) return base;
@@ -234,7 +379,8 @@
         coupleCode: typeof p.coupleCode === 'string' && p.coupleCode.trim() ? p.coupleCode.trim() : DEFAULT_COUPLE,
         myNickname: p.myNickname === '핸' ? '핸' : '초르',
         lastSyncAt: Number(p.lastSyncAt) || 0,
-        splashEnabled: p.splashEnabled !== false
+        splashEnabled: p.splashEnabled !== false,
+        bgMode: (p.bgMode === 'soft' || p.bgMode === 'clear') ? p.bgMode : 'normal'
       };
     } catch (e) {
       return base;
@@ -939,10 +1085,38 @@
   }
 
   /* ---------------- UI: calendar ---------------- */
+  function renderTodayBanner() {
+    var el = byId('today-banner');
+    if (!el) return;
+    if (state.todayBannerDismissed) { el.innerHTML = ''; return; }
+    var today = todayStr();
+    var todays = state.data.events.filter(function (e) { return !e.deleted && e.date === today; })
+      .sort(function (a, b) {
+        var at = a.time || '';
+        var bt = b.time || '';
+        return at < bt ? -1 : at > bt ? 1 : 0;
+      });
+    if (!todays.length) { el.innerHTML = ''; return; }
+    var first = todays[0];
+    var hol = holidayName(today);
+    var text = (hol ? hol + ' · ' : '') + '오늘의 일정: ' + (first.time ? first.time + ' ' : '') + first.title +
+      (todays.length > 1 ? ' 외 ' + (todays.length - 1) + '개' : '');
+    el.innerHTML = '<div class="today-banner"><span>🔔 ' + esc(text) + '</span>' +
+      '<button type="button" class="today-banner-x" id="today-banner-close" aria-label="오늘의 일정 배너 닫기">✕</button></div>';
+  }
+
   function renderDdayStrip() {
     var el = byId('dday-strip');
     if (!el) return;
     var today = todayStr();
+    var ddays = listDdays();
+    var ddayChips = ddays.map(function (rec) {
+      return '<button type="button" class="dday-chip dday-item" data-dday-id="' + esc(rec.id) + '">' +
+        esc(rec.emoji || '♥') + ' ' + esc(rec.label) + ' <b>' + esc(ddayBadge(rec)) + '</b></button>';
+    }).join('');
+    var addChip = '<button type="button" class="dday-chip dday-add" id="dday-add-chip">＋ 디데이</button>';
+    var html = '<div class="dday-row">' + ddayChips + addChip + '</div>';
+
     var upcoming = state.data.events.filter(function (e) { return !e.deleted && e.date >= today; })
       .sort(function (a, b) {
         var ak = (a.date || '') + (a.time || '');
@@ -950,19 +1124,18 @@
         return ak < bk ? -1 : ak > bk ? 1 : 0;
       })
       .slice(0, 5);
-    if (!upcoming.length) {
-      el.innerHTML = '';
-      return;
+    if (upcoming.length) {
+      var chips = upcoming.map(function (e) {
+        var parsed = parseColorTag(e.colorTag);
+        var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
+        var diff = daysBetween(today, e.date);
+        var label = diff <= 0 ? 'D-DAY' : ('D-' + diff);
+        return '<button type="button" class="dday-chip event-chip" data-date="' + esc(e.date) + '" style="background:' + c[1] + ';">' +
+          '<b style="color:' + parsed.hex + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
+      }).join('');
+      html += '<p class="dday-title">다가오는 일정 ♥</p><div class="dday-row">' + chips + '</div>';
     }
-    var chips = upcoming.map(function (e) {
-      var parsed = parseColorTag(e.colorTag);
-      var c = TAG_COLORS[parsed.tag] || TAG_COLORS['일상'];
-      var diff = daysBetween(today, e.date);
-      var label = diff <= 0 ? 'D-DAY' : ('D-' + diff);
-      return '<button type="button" class="dday-chip" data-date="' + esc(e.date) + '" style="background:' + c[1] + ';">' +
-        '<b style="color:' + parsed.hex + ';">' + label + '</b><span>' + esc(e.title) + '</span></button>';
-    }).join('');
-    el.innerHTML = '<p class="dday-title">다가오는 일정 ♥</p><div class="dday-row">' + chips + '</div>';
+    el.innerHTML = html;
   }
 
   function renderEventCard(e) {
@@ -991,6 +1164,7 @@
   }
 
   function renderCalendar() {
+    renderTodayBanner();
     renderDdayStrip();
     var titleEl = byId('cal-today');
     if (titleEl) titleEl.textContent = state.calYear + '년 ' + (state.calMonth + 1) + '월';
@@ -1027,6 +1201,8 @@
       if (dim) cls.push('dim');
       if (ds === today) cls.push('today');
       if (ds === state.selectedDate) cls.push('selected');
+      var hol = holidayName(ds);
+      if (hol) cls.push('holiday');
       var pills = '';
       if (dayEvents.length) {
         pills += renderCalPill(dayEvents[0], dim);
@@ -1038,6 +1214,7 @@
       }
       cells.push('<button type="button" class="' + cls.join(' ') + '" data-date="' + ds + '">' +
         '<span class="cal-day-num">' + d.getDate() + '</span>' +
+        (hol ? '<span class="cal-holiday">' + esc(hol) + '</span>' : '') +
         '<span class="cal-pills">' + pills + '</span></button>');
     }
     grid.innerHTML = cells.join('');
@@ -1049,7 +1226,12 @@
     if (selTitle && selDate) {
       selTitle.textContent = (selDate.getMonth() + 1) + '월 ' + selDate.getDate() + '일 ' + weekdayKo(state.selectedDate);
     }
-    if (selSub) selSub.textContent = state.selectedDate === today ? '오늘의 일정 ♥' : '이 날의 일정';
+    if (selSub) {
+      var selHol = holidayName(state.selectedDate);
+      selSub.textContent = (selHol ? selHol + ' · ' : '') + (state.selectedDate === today ? '오늘의 일정 ♥' : '이 날의 일정');
+      selSub.style.color = selHol ? '#D9405C' : '';
+      selSub.style.fontWeight = selHol ? '700' : '';
+    }
     var selEvents = (byDate[state.selectedDate] || []).slice().sort(function (a, b) {
       var at = a.time || '';
       var bt = b.time || '';
@@ -1068,7 +1250,7 @@
   function renderMemos() {
     var list = byId('memo-list');
     if (!list) return;
-    var memos = state.data.memos.filter(function (m) { return !m.deleted; }).slice().sort(function (a, b) {
+    var memos = state.data.memos.filter(function (m) { return !m.deleted && !isDdayMemo(m); }).slice().sort(function (a, b) {
       if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
       return (b.updatedAt || 0) - (a.updatedAt || 0);
     });
@@ -1162,8 +1344,30 @@
       }).join('');
     }
     renderSplashSettings();
+    renderBgSettings();
+    applySupabaseCollapseUI();
     updateRealtimeUI();
     updateSyncUI();
+  }
+
+  function applySupabaseCollapseUI() {
+    var expanded = state.supabaseExpanded !== false;
+    var body = byId('supabase-body');
+    var toggle = byId('supabase-toggle');
+    var hint = byId('supabase-hint');
+    var sub = byId('supabase-sub');
+    var statusRow = byId('supabase-status-row');
+    if (body) body.classList.toggle('hidden', !expanded);
+    if (toggle) {
+      toggle.textContent = expanded ? '▲' : '▼';
+      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+    if (hint) hint.textContent = expanded ? '' : (supabaseConfigured() ? '탭해서 펼치기' : '탭해서 설정하기');
+    if (sub) sub.style.display = expanded ? '' : 'none';
+    if (statusRow) statusRow.onclick = function () {
+      state.supabaseExpanded = !state.supabaseExpanded;
+      applySupabaseCollapseUI();
+    };
   }
 
   /* ---------------- Opening splash (device-private photo in localStorage) ---------------- */
@@ -1378,6 +1582,7 @@
         '<div class="ev-preview-box"><span id="ev-preview-pill" class="ev-preview-pill" style="background:' + draft.hex + ';color:' + pillTextColor(draft.hex) + ';">' + esc(previewTitle) + '</span></div>' +
         '<div><p class="muted small">작성자</p><div class="chip-row" id="ev-authors">' + authorButtons + '</div></div>' +
         '<textarea id="ev-memo" class="textarea-input" placeholder="메모 (선택)">' + esc(ev.memo) + '</textarea>' +
+        '<p class="muted small">🔔 아이폰 홈 화면 앱(PWA)은 별도의 푸시 서버 없이 백그라운드 알림을 보낼 수 없어요. 대신 앱을 열면 달력 맨 위에 <b>오늘의 일정 알림 배너</b>가 떠요 ♥ (정해진 시간에 알림을 울리는 기능은 안드로이드 앱에 있어요)</p>' +
         '<p id="ev-error" class="small" style="color:#D9534F;"></p>' +
       '</div>' +
       '<div class="modal-actions">' +
@@ -1469,6 +1674,115 @@
       });
       closeModal();
     });
+  }
+
+  /* ---------------- D-Day editor modal (v1.3.0) ---------------- */
+  function openDdayModal(existing) {
+    var isEdit = !!existing;
+    var draft = existing
+      ? Object.assign({}, existing)
+      : { id: '', label: '', date: todayStr(), mode: 'since', emoji: '♥' };
+
+    var emojiButtons = DDAY_EMOJIS.map(function (em) {
+      var sel = draft.emoji === em;
+      var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-dday-emoji="' + esc(em) + '" style="' + style + '">' + esc(em) + '</button>';
+    }).join('');
+    var modeButtons = [['since', '기념일 (+N일)'], ['until', '다가오는 날 (D-N)']].map(function (m) {
+      var sel = draft.mode === m[0];
+      var style = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+      return '<button type="button" class="choice-chip' + (sel ? ' selected' : '') + '" data-dday-mode="' + m[0] + '" style="' + style + '">' + m[1] + '</button>';
+    }).join('');
+
+    openModal(
+      '<h2 class="modal-title">' + (isEdit ? '디데이 수정 ♥' : '디데이 추가 ♥') + '</h2>' +
+      '<div class="modal-form">' +
+        '<div><p class="muted small">아이콘</p><div class="chip-row" id="dd-emojis">' + emojiButtons + '</div></div>' +
+        '<input id="dd-label" class="text-input" placeholder="이름 (예: 사귄 날, 결혼기념일)" value="' + esc(draft.label) + '" />' +
+        '<input id="dd-date" class="text-input" placeholder="YYYY-MM-DD" inputmode="numeric" value="' + esc(draft.date) + '" />' +
+        '<div><p class="muted small">세는 방식</p><div class="chip-row" id="dd-modes">' + modeButtons + '</div></div>' +
+        '<div class="ev-preview-box"><span id="dd-preview" class="ev-preview-pill" style="background:linear-gradient(90deg,#FFE4EC,#E9E0FF);color:#4A3B42;"></span></div>' +
+        '<p class="muted small">디데이는 두 휴대폰이 실시간으로 함께 보여요 ♥ (메모장에는 보이지 않아요)</p>' +
+        '<p id="dd-error" class="small" style="color:#D9534F;"></p>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        (isEdit ? '<button type="button" class="btn ghost danger" id="dd-delete" style="font-weight:800;margin-right:auto;">삭제</button>' : '') +
+        '<button type="button" class="btn ghost" id="dd-cancel">취소</button>' +
+        '<button type="button" class="btn primary pill" id="dd-save">저장</button>' +
+      '</div>'
+    );
+
+    var labelEl = byId('dd-label');
+    var dateEl = byId('dd-date');
+    var previewEl = byId('dd-preview');
+
+    function refreshPreview() {
+      if (!previewEl) return;
+      var rec = { label: labelEl.value.trim(), date: dateEl.value.trim(), mode: draft.mode, emoji: draft.emoji };
+      var badge = ddayBadge(rec);
+      previewEl.textContent = rec.emoji + ' ' + (rec.label || '디데이 미리보기') + ' ' + (badge || '—');
+    }
+
+    var emojisEl = byId('dd-emojis');
+    if (emojisEl) {
+      emojisEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-dday-emoji]');
+        if (!btn) return;
+        draft.emoji = btn.getAttribute('data-dday-emoji');
+        Array.prototype.forEach.call(emojisEl.children, function (b) {
+          var sel = b.getAttribute('data-dday-emoji') === draft.emoji;
+          b.className = 'choice-chip' + (sel ? ' selected' : '');
+          b.style.cssText = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+        });
+        refreshPreview();
+      });
+    }
+    var modesEl = byId('dd-modes');
+    if (modesEl) {
+      modesEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-dday-mode]');
+        if (!btn) return;
+        draft.mode = btn.getAttribute('data-dday-mode');
+        Array.prototype.forEach.call(modesEl.children, function (b) {
+          var sel = b.getAttribute('data-dday-mode') === draft.mode;
+          b.className = 'choice-chip' + (sel ? ' selected' : '');
+          b.style.cssText = sel ? 'background:#FFE4EC;color:#F06292;border-color:#F06292;' : '';
+        });
+        refreshPreview();
+      });
+    }
+    labelEl.addEventListener('input', refreshPreview);
+    dateEl.addEventListener('input', refreshPreview);
+    refreshPreview();
+
+    byId('dd-cancel').addEventListener('click', closeModal);
+    byId('dd-save').addEventListener('click', function () {
+      var errEl = byId('dd-error');
+      var label = labelEl.value.trim();
+      var parsed = parseDateStr(dateEl.value.trim());
+      if (!label) { errEl.textContent = '이름을 입력해 주세요 ♡'; return; }
+      if (!parsed) { errEl.textContent = '날짜를 YYYY-MM-DD 형식으로 입력해 주세요 (예: 2022-10-01)'; return; }
+      saveDday(isEdit ? existing.id : null, {
+        label: label, date: dateToStr(parsed), mode: draft.mode, emoji: draft.emoji || '♥'
+      });
+      closeModal();
+      showToast(isEdit ? '디데이를 수정했어요 ♥' : '디데이를 추가했어요 ♥');
+    });
+    var delBtn = byId('dd-delete');
+    if (delBtn) {
+      delBtn.addEventListener('click', function () {
+        var id = existing.id;
+        openConfirm({
+          title: '디데이를 지울까요?',
+          message: '‘' + (existing.label || '디데이') + '’ 디데이가 삭제되고, 두 분의 휴대폰에서도 곧 사라져요.',
+          confirmLabel: '삭제',
+          onConfirm: function () {
+            deleteMemo(id);
+            showToast('디데이를 삭제했어요');
+          }
+        });
+      });
+    }
   }
 
   /* ---------------- Memo editor modal ---------------- */
@@ -1872,6 +2186,18 @@
     });
 
     byId('dday-strip').addEventListener('click', function (e) {
+      var addChip = e.target.closest('#dday-add-chip');
+      if (addChip) {
+        openDdayModal(null);
+        return;
+      }
+      var item = e.target.closest('.dday-item');
+      if (item) {
+        var ddayId = item.getAttribute('data-dday-id');
+        var rec = listDdays().filter(function (r) { return r.id === ddayId; })[0];
+        if (rec) openDdayModal(rec);
+        return;
+      }
       var chip = e.target.closest('.dday-chip');
       if (!chip) return;
       var ds = chip.getAttribute('data-date');
@@ -1882,6 +2208,54 @@
       state.calMonth = d.getMonth();
       renderCalendar();
     });
+
+    var todayBannerEl = byId('today-banner');
+    if (todayBannerEl) {
+      todayBannerEl.addEventListener('click', function (e) {
+        if (e.target.closest('#today-banner-close')) {
+          state.todayBannerDismissed = true;
+          renderTodayBanner();
+        }
+      });
+    }
+
+    var supabaseToggle = byId('supabase-toggle');
+    if (supabaseToggle) {
+      supabaseToggle.addEventListener('click', function () {
+        state.supabaseExpanded = !state.supabaseExpanded;
+        applySupabaseCollapseUI();
+      });
+    }
+
+    var bgInput = byId('bg-input');
+    if (bgInput) {
+      bgInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (file) handleBgFile(file);
+      });
+    }
+    var bgDeleteBtn = byId('bg-delete-btn');
+    if (bgDeleteBtn) {
+      bgDeleteBtn.addEventListener('click', function () {
+        removeBgPhoto();
+        applyBgPhotoToBody();
+        renderBgSettings();
+        showToast('앱 배경사진을 삭제했어요');
+      });
+    }
+    var bgModeChips = byId('bg-mode-chips');
+    if (bgModeChips) {
+      bgModeChips.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-bg-mode]');
+        if (!btn) return;
+        var mode = btn.getAttribute('data-bg-mode');
+        state.settings.bgMode = (mode === 'soft' || mode === 'clear') ? mode : 'normal';
+        persistSettings();
+        applyBgPhotoToBody();
+        renderBgSettings();
+        showToast('배경 밝기를 바꿨어요 ♥');
+      });
+    }
 
     byId('calendar-grid').addEventListener('click', function (e) {
       var cell = e.target.closest('.cal-cell');
@@ -2079,7 +2453,10 @@
   }
 
   function init() {
+    // v1.3.0: Supabase 카드 — 이미 연결돼 있으면 접힌 상태로 시작해요
+    state.supabaseExpanded = !supabaseConfigured();
     wireEvents();
+    applyBgPhotoToBody();
     renderSettings(true);
     renderAll();
     playSplash(false);

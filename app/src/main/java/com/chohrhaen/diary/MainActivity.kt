@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -22,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,16 +32,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import coil.compose.AsyncImage
+import com.chohrhaen.diary.data.BackgroundStore
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.RealtimeSyncManager
 import com.chohrhaen.diary.data.SettingsStore
 import com.chohrhaen.diary.data.SyncEngine
 import com.chohrhaen.diary.data.SyncWorker
+import com.chohrhaen.diary.reminder.ReminderScheduler
 import com.chohrhaen.diary.ui.CalendarScreen
 import com.chohrhaen.diary.ui.MemoScreen
 import com.chohrhaen.diary.ui.PhotoScreen
@@ -109,6 +115,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         WidgetUpdater.updateAll(applicationContext)
+        try {
+            ReminderScheduler.rescheduleAll(applicationContext)
+        } catch (_: Exception) {
+        }
         val settings = SettingsStore(applicationContext).load()
         if (settings.isSupabaseConfigured) {
             RealtimeSyncManager.start(applicationContext)
@@ -165,61 +175,83 @@ private fun MainApp(
 ) {
     val context = LocalContext.current
     val repo = remember { DiaryRepository.getInstance(context.applicationContext) }
+    val bgRevision by BackgroundStore.revision.collectAsState()
+    val bgState = remember(bgRevision) { BackgroundStore.load(context) }
+    val hasBgPhoto = bgState.hasPhoto
     val tabs = listOf(
         DiaryTab(0, "캘린더", Icons.Filled.DateRange),
         DiaryTab(1, "메모장", Icons.Filled.Edit),
         DiaryTab(2, "사진기록", Icons.Filled.Favorite),
         DiaryTab(3, "설정", Icons.Filled.Settings)
     )
-    Scaffold(
-        containerColor = CreamBg,
-        bottomBar = {
-            NavigationBar(containerColor = Color.White, tonalElevation = 4.dp) {
-                tabs.forEach { tab ->
-                    val selected = selectedTab == tab.index
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { onSelectTab(tab.index) },
-                        icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) },
-                        label = {
-                            Text(
-                                text = tab.label,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+    Box(modifier = Modifier.fillMaxSize().background(CreamBg)) {
+        // v1.3.0: 앱 배경사진 ♥ — 이 기기에만 저장된 사진이 모든 화면 뒤에 은은하게 비춰요
+        if (hasBgPhoto) {
+            AsyncImage(
+                model = BackgroundStore.photoFile(context),
+                contentDescription = "앱 배경사진",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CreamBg.copy(alpha = bgState.overlayAlpha))
+            )
+        }
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = if (hasBgPhoto) Color(0xFFFDFBFB).copy(alpha = 0.86f) else Color.White,
+                    tonalElevation = 4.dp
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = selectedTab == tab.index
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { onSelectTab(tab.index) },
+                            icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = RoseAccent,
+                                selectedTextColor = RoseAccent,
+                                indicatorColor = PinkSoft,
+                                unselectedIconColor = TextSoft,
+                                unselectedTextColor = TextSoft
                             )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = RoseAccent,
-                            selectedTextColor = RoseAccent,
-                            indicatorColor = PinkSoft,
-                            unselectedIconColor = TextSoft,
-                            unselectedTextColor = TextSoft
                         )
-                    )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-        ) {
-            when (selectedTab) {
-                1 -> MemoScreen(repo = repo, modifier = Modifier.fillMaxSize())
-                2 -> PhotoScreen(repo = repo, modifier = Modifier.fillMaxSize())
-                3 -> SettingsScreen(
-                    repo = repo,
-                    modifier = Modifier.fillMaxSize(),
-                    onPreviewSplash = onPreviewSplash
-                )
-                else -> CalendarScreen(
-                    repo = repo,
-                    modifier = Modifier.fillMaxSize(),
-                    addEventTrigger = addEventTrigger,
-                    onAddEventHandled = onAddEventHandled
-                )
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .imePadding()
+            ) {
+                when (selectedTab) {
+                    1 -> MemoScreen(repo = repo, modifier = Modifier.fillMaxSize())
+                    2 -> PhotoScreen(repo = repo, modifier = Modifier.fillMaxSize())
+                    3 -> SettingsScreen(
+                        repo = repo,
+                        modifier = Modifier.fillMaxSize(),
+                        onPreviewSplash = onPreviewSplash
+                    )
+                    else -> CalendarScreen(
+                        repo = repo,
+                        modifier = Modifier.fillMaxSize(),
+                        addEventTrigger = addEventTrigger,
+                        onAddEventHandled = onAddEventHandled
+                    )
+                }
             }
         }
     }

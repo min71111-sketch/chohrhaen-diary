@@ -55,8 +55,10 @@ import com.chohrhaen.diary.data.CheckItem
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.MemoNote
 import com.chohrhaen.diary.data.SettingsStore
+import com.chohrhaen.diary.data.isDday
 import com.chohrhaen.diary.ui.theme.CardWhite
 import com.chohrhaen.diary.ui.theme.DangerRed
+import com.chohrhaen.diary.ui.theme.DialogWhite
 import com.chohrhaen.diary.ui.theme.RoseAccent
 import com.chohrhaen.diary.ui.theme.TextDark
 import com.chohrhaen.diary.ui.theme.TextLight
@@ -73,7 +75,8 @@ fun MemoScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
     var deleteTarget by remember { mutableStateOf<MemoNote?>(null) }
 
     val memos = remember(data.memos) {
-        data.memos.filter { !it.deleted }
+        // v1.3.0: D-Day records are stored in memos with title "__DDAY__" (hidden from the Notes tab)
+        data.memos.filter { !it.deleted && !it.isDday() }
             .sortedWith(compareByDescending<MemoNote> { it.pinned }.thenByDescending { it.updatedAt })
     }
 
@@ -316,7 +319,7 @@ private fun MemoEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardWhite,
+        containerColor = DialogWhite,
         shape = RoundedCornerShape(24.dp),
         title = {
             Text(

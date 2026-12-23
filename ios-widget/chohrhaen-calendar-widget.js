@@ -38,7 +38,8 @@ const LIGHT_COLORS = {
   saturday: '#7E9BD6',
   todayBg: '#F06292',
   todayText: '#FFFFFF',
-  pillIdle: '#FFFFFF'
+  pillIdle: '#FFFFFF',
+  holiday: '#D9405C'
 };
 
 const DARK_COLORS = {
@@ -55,7 +56,8 @@ const DARK_COLORS = {
   saturday: '#8FB2F0',
   todayBg: '#F06292',
   todayText: '#FFFFFF',
-  pillIdle: '#F6EDF2'
+  pillIdle: '#F6EDF2',
+  holiday: '#FF8A9B'
 };
 
 let COLORS = LIGHT_COLORS;
@@ -101,6 +103,36 @@ const EVENT_COLORS = [
 const TAG_DEFAULT_KEY = { '데이트': 'pink', '기념일': 'coral', '여행': 'blue', '병원': 'green', '일상': 'purple' };
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+// ---------------------- 대한민국 공휴일 · 대체공휴일 (2025~2030) ----------------------
+// 2025~2027: 우주항공청 월력요항 · 「관공서의 공휴일에 관한 규정」 제3조
+// 2028~2030: 한국천문연구원 달력자료·특일 정보와 현행 규정으로 계산한 예정일 (월력요항 발표 시 달라질 수 있음)
+// 2026년부터 노동절(5/1)·제헌절(7/17)이 공휴일, 기독탄신일(12/25)도 주말과 겹치면 대체공휴일. 임시공휴일 제외.
+const HOLIDAYS = {
+  '2025-01-01': '신정', '2025-01-28': '설 연휴', '2025-01-29': '설날', '2025-01-30': '설 연휴', '2025-03-01': '삼일절', '2025-03-03': '대체공휴일',
+  '2025-05-05': '어린이날', '2025-05-06': '대체공휴일', '2025-06-06': '현충일', '2025-08-15': '광복절', '2025-10-03': '개천절', '2025-10-05': '추석 연휴',
+  '2025-10-06': '추석', '2025-10-07': '추석 연휴', '2025-10-08': '대체공휴일', '2025-10-09': '한글날', '2025-12-25': '크리스마스', '2026-01-01': '신정',
+  '2026-02-16': '설 연휴', '2026-02-17': '설날', '2026-02-18': '설 연휴', '2026-03-01': '삼일절', '2026-03-02': '대체공휴일', '2026-05-01': '노동절',
+  '2026-05-05': '어린이날', '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일', '2026-06-03': '지방선거', '2026-06-06': '현충일', '2026-07-17': '제헌절',
+  '2026-08-15': '광복절', '2026-08-17': '대체공휴일', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴', '2026-10-03': '개천절',
+  '2026-10-05': '대체공휴일', '2026-10-09': '한글날', '2026-12-25': '크리스마스', '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날',
+  '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일', '2027-03-01': '삼일절', '2027-05-01': '노동절', '2027-05-03': '대체공휴일', '2027-05-05': '어린이날',
+  '2027-05-13': '부처님오신날', '2027-06-06': '현충일', '2027-07-17': '제헌절', '2027-07-19': '대체공휴일', '2027-08-15': '광복절', '2027-08-16': '대체공휴일',
+  '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴', '2027-10-03': '개천절', '2027-10-04': '대체공휴일', '2027-10-09': '한글날',
+  '2027-10-11': '대체공휴일', '2027-12-25': '크리스마스', '2027-12-27': '대체공휴일', '2028-01-01': '신정', '2028-01-26': '설 연휴', '2028-01-27': '설날',
+  '2028-01-28': '설 연휴', '2028-03-01': '삼일절', '2028-04-12': '총선', '2028-05-01': '노동절', '2028-05-02': '부처님오신날', '2028-05-05': '어린이날',
+  '2028-06-06': '현충일', '2028-07-17': '제헌절', '2028-08-15': '광복절', '2028-10-02': '추석 연휴', '2028-10-03': '추석', '2028-10-04': '추석 연휴',
+  '2028-10-05': '대체공휴일', '2028-10-09': '한글날', '2028-12-25': '크리스마스', '2029-01-01': '신정', '2029-02-12': '설 연휴', '2029-02-13': '설날',
+  '2029-02-14': '설 연휴', '2029-03-01': '삼일절', '2029-05-01': '노동절', '2029-05-05': '어린이날', '2029-05-07': '대체공휴일', '2029-05-20': '부처님오신날',
+  '2029-05-21': '대체공휴일', '2029-06-06': '현충일', '2029-07-17': '제헌절', '2029-08-15': '광복절', '2029-09-21': '추석 연휴', '2029-09-22': '추석',
+  '2029-09-23': '추석 연휴', '2029-09-24': '대체공휴일', '2029-10-03': '개천절', '2029-10-09': '한글날', '2029-12-25': '크리스마스', '2030-01-01': '신정',
+  '2030-02-02': '설 연휴', '2030-02-03': '설날', '2030-02-04': '설 연휴', '2030-02-05': '대체공휴일', '2030-03-01': '삼일절', '2030-05-01': '노동절',
+  '2030-05-05': '어린이날', '2030-05-06': '대체공휴일', '2030-05-09': '부처님오신날', '2030-06-06': '현충일', '2030-07-17': '제헌절', '2030-08-15': '광복절',
+  '2030-09-11': '추석 연휴', '2030-09-12': '추석', '2030-09-13': '추석 연휴', '2030-10-03': '개천절', '2030-10-09': '한글날', '2030-12-25': '크리스마스'
+};
+function holidayName(ds) {
+  return Object.prototype.hasOwnProperty.call(HOLIDAYS, String(ds || '').trim()) ? HOLIDAYS[String(ds || '').trim()] : '';
+}
 
 // ---------------------- date helpers ----------------------
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -378,6 +410,8 @@ function addDayCell(row, opts) {
     dayText.textColor = color(COLORS.todayText);
   } else if (opts.isDim) {
     dayText.textColor = color(COLORS.textLight);
+  } else if (opts.holiday) {
+    dayText.textColor = color(COLORS.holiday);
   } else if (opts.dow === 0) {
     dayText.textColor = color(COLORS.sunday);
   } else if (opts.dow === 6) {
@@ -458,11 +492,14 @@ function addDayCellWithPills(row, opts) {
   if (opts.isToday) numStack.backgroundColor = color(COLORS.todayBg);
   numStack.addSpacer();
   const dayText = numStack.addText(String(opts.dayNum));
-  dayText.font = opts.isToday ? Font.boldSystemFont(fs(opts.fontSize)) : Font.systemFont(fs(opts.fontSize));
+  const dayBold = opts.isToday || !!opts.holiday;
+  dayText.font = dayBold ? Font.boldSystemFont(fs(opts.fontSize)) : Font.systemFont(fs(opts.fontSize));
   if (opts.isToday) {
     dayText.textColor = color(COLORS.todayText);
   } else if (opts.isDim) {
     dayText.textColor = color(COLORS.textLight);
+  } else if (opts.holiday) {
+    dayText.textColor = color(COLORS.holiday);
   } else if (opts.dow === 0) {
     dayText.textColor = color(COLORS.sunday);
   } else if (opts.dow === 6) {
@@ -471,6 +508,15 @@ function addDayCellWithPills(row, opts) {
     dayText.textColor = color(COLORS.textDark);
   }
   numStack.addSpacer();
+  // v1.3.0: 날짜 옆에 공휴일 짧은 이름 (예: 25 크리스마스) — 알약과 겹치지 않게 같은 줄에 표시
+  if (opts.holiday) {
+    numWrap.addSpacer(1);
+    const holText = numWrap.addText(opts.holiday);
+    holText.font = Font.boldSystemFont(fs(5.5));
+    holText.textColor = color(opts.isDim ? COLORS.textLight : COLORS.holiday);
+    holText.lineLimit = 1;
+    holText.minimumScaleFactor = 0.55;
+  }
   numWrap.addSpacer();
 
   // Up to 2 colored pill bars with the event title (3+ → first title + "+N")
@@ -503,12 +549,14 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
         const bt = b.time || '';
         return at < bt ? -1 : at > bt ? 1 : 0;
       });
+      const hol = holidayName(ds);
       if (opts.showPills) {
         addDayCellWithPills(row, {
           dayNum: d.getDate(),
           isToday: ds === today,
           isDim: dim,
           dow: d.getDay(),
+          holiday: hol,
           events: dayEvents,
           cellW: opts.cellW,
           cellH: opts.cellH,
@@ -521,6 +569,7 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
           isToday: ds === today,
           isDim: dim,
           dow: d.getDay(),
+          holiday: hol,
           dotColors: dotColors,
           cellW: opts.cellW,
           cellH: opts.cellH,
@@ -693,7 +742,8 @@ function buildSmallWidget(events, info) {
   title.textColor = color(COLORS.rose);
 
   const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
-  const todayLabel = card.addText('오늘 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + dayNames[now.getDay()] + ')');
+  const todayHol = holidayName(today);
+  const todayLabel = card.addText('오늘 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + dayNames[now.getDay()] + ')' + (todayHol ? ' · ' + todayHol : ''));
   todayLabel.font = Font.systemFont(fs(8.5));
   todayLabel.textColor = color(COLORS.textSoft);
   card.addSpacer(3);

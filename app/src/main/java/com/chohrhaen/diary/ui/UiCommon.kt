@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.chohrhaen.diary.data.ColorPalette
 import com.chohrhaen.diary.ui.theme.CardWhite
 import com.chohrhaen.diary.ui.theme.DangerRed
+import com.chohrhaen.diary.ui.theme.DialogWhite
 import com.chohrhaen.diary.ui.theme.PinkSoft
 import com.chohrhaen.diary.ui.theme.RoseAccent
 import com.chohrhaen.diary.ui.theme.TextDark
@@ -174,7 +175,7 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardWhite,
+        containerColor = DialogWhite,
         shape = RoundedCornerShape(24.dp),
         title = { Text(text = title, fontWeight = FontWeight.Bold, color = TextDark, fontSize = 17.sp) },
         text = { Text(text = message, color = TextSoft, fontSize = 13.sp, lineHeight = 19.sp) },

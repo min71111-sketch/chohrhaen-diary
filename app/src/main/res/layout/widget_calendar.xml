@@ -167,6 +167,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_0_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_0_ev1"
@@ -225,6 +240,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_1_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_1_ev1"
@@ -283,6 +313,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_2_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_2_ev1"
@@ -341,6 +386,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_3_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_3_ev1"
@@ -399,6 +459,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_4_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_4_ev1"
@@ -457,6 +532,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_5_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_5_ev1"
@@ -515,6 +605,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_6_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_6_ev1"
@@ -582,6 +687,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_7_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_7_ev1"
@@ -640,6 +760,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_8_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_8_ev1"
@@ -698,6 +833,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_9_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_9_ev1"
@@ -756,6 +906,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_10_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_10_ev1"
@@ -814,6 +979,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_11_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_11_ev1"
@@ -872,6 +1052,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_12_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_12_ev1"
@@ -930,6 +1125,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_13_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_13_ev1"
@@ -997,6 +1207,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_14_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_14_ev1"
@@ -1055,6 +1280,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_15_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_15_ev1"
@@ -1113,6 +1353,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_16_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_16_ev1"
@@ -1171,6 +1426,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_17_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_17_ev1"
@@ -1229,6 +1499,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_18_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_18_ev1"
@@ -1287,6 +1572,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_19_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_19_ev1"
@@ -1345,6 +1645,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_20_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_20_ev1"
@@ -1412,6 +1727,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_21_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_21_ev1"
@@ -1470,6 +1800,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_22_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_22_ev1"
@@ -1528,6 +1873,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_23_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_23_ev1"
@@ -1586,6 +1946,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_24_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_24_ev1"
@@ -1644,6 +2019,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_25_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_25_ev1"
@@ -1702,6 +2092,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_26_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_26_ev1"
@@ -1760,6 +2165,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_27_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_27_ev1"
@@ -1827,6 +2247,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_28_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_28_ev1"
@@ -1885,6 +2320,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_29_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_29_ev1"
@@ -1943,6 +2393,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_30_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_30_ev1"
@@ -2001,6 +2466,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_31_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_31_ev1"
@@ -2059,6 +2539,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_32_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_32_ev1"
@@ -2117,6 +2612,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_33_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_33_ev1"
@@ -2175,6 +2685,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_34_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_34_ev1"
@@ -2242,6 +2767,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_35_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_35_ev1"
@@ -2300,6 +2840,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_36_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_36_ev1"
@@ -2358,6 +2913,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_37_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_37_ev1"
@@ -2416,6 +2986,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_38_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_38_ev1"
@@ -2474,6 +3059,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_39_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_39_ev1"
@@ -2532,6 +3132,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_40_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_40_ev1"
@@ -2590,6 +3205,21 @@
                         android:includeFontPadding="false"
                         android:textColor="#4A3B42"
                         android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/cell_41_hol"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="1dp"
+                        android:layout_marginRight="1dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:textColor="#D9405C"
+                        android:textSize="6sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/cell_41_ev1"

@@ -17,6 +17,7 @@ import com.chohrhaen.diary.data.AppSettings
 import com.chohrhaen.diary.data.ColorPalette
 import com.chohrhaen.diary.data.DiaryEvent
 import com.chohrhaen.diary.data.DiaryRepository
+import com.chohrhaen.diary.data.KoreanHolidays
 import com.chohrhaen.diary.data.SettingsStore
 import java.time.LocalDate
 import java.time.YearMonth
@@ -99,6 +100,10 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         private const val LIGHT_SATURDAY_HEX = "#7E9BD6"
         private const val LIGHT_BG_HEX = "#FFFDFB"
 
+        // v1.3.0: 공휴일 날짜 색 (빨강/로즈)
+        private const val DARK_HOLIDAY_HEX = "#FF8A9B"
+        private const val LIGHT_HOLIDAY_HEX = "#D9405C"
+
         private const val CHROME_DP = 6 + 6 + 24 + 15 // root padding + header + weekday row
 
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -132,6 +137,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val primaryText = Color.parseColor(if (isDark) DARK_PRIMARY_TEXT_HEX else LIGHT_PRIMARY_TEXT_HEX)
             val secondaryText = Color.parseColor(if (isDark) DARK_SECONDARY_TEXT_HEX else LIGHT_SECONDARY_TEXT_HEX)
             val dimTarget = Color.parseColor(if (isDark) DARK_BG_HEX else LIGHT_BG_HEX)
+            val holidayColor = Color.parseColor(if (isDark) DARK_HOLIDAY_HEX else LIGHT_HOLIDAY_HEX)
 
             views.setInt(R.id.widget_root, "setBackgroundResource", bgRes)
             views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context, openAddEvent = false))
@@ -196,15 +202,20 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val availableDp = (minHeightDp - CHROME_DP).coerceAtLeast(110)
             val rowHeightDp = availableDp / weekRows
             // 한 칸에 날짜(18dp) + 알약 2줄(약 11dp×2)이 들어갈 높이가 될 때만 2번째 알약 표시
-            val showSecondPill = rowHeightDp >= (40f * fontScale).toInt().coerceAtLeast(32)
+            // v1.3.0: 공휴일 이름 라벨 — 칸 높이가 충분할 때만 표시(알약과 겹치지 않게)
+            val showHolidayLabel = rowHeightDp >= 30
+            val secondPillMinDp = (40f * fontScale).toInt().coerceAtLeast(32) + if (showHolidayLabel) 9 else 0
+            val showSecondPill = rowHeightDp >= secondPillMinDp
 
             val dayTextSize = 10f * fontScale
             val pillTextSize = 7f * fontScale
+            val holidayTextSize = 5.5f * fontScale
 
             for (cellIndex in 0 until CELL_COUNT) {
                 val dayId = res.getIdentifier("cell_$cellIndex", "id", pkg)
                 val ev1Id = res.getIdentifier("cell_${cellIndex}_ev1", "id", pkg)
                 val ev2Id = res.getIdentifier("cell_${cellIndex}_ev2", "id", pkg)
+                val holId = res.getIdentifier("cell_${cellIndex}_hol", "id", pkg)
                 if (dayId == 0 || ev1Id == 0 || ev2Id == 0) continue
 
                 val dayNum = cellIndex - startOffset + 1
@@ -224,6 +235,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_normal)
                     views.setViewVisibility(ev1Id, View.GONE)
                     views.setViewVisibility(ev2Id, View.GONE)
+                    if (holId != 0) views.setViewVisibility(holId, View.GONE)
                     continue
                 }
 
@@ -231,6 +243,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 val inDisplayedMonth = date.monthValue == displayedMonth.monthValue && date.year == displayedMonth.year
                 val dow = date.dayOfWeek.value % 7
                 val isToday = dateStr == todayStr
+                val holidayName = KoreanHolidays.nameFor(dateStr)
 
                 views.setTextViewText(dayId, date.dayOfMonth.toString())
                 views.setTextViewTextSize(dayId, TypedValue.COMPLEX_UNIT_SP, dayTextSize)
@@ -244,13 +257,29 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     }
                 } else {
                     views.setInt(dayId, "setBackgroundResource", R.drawable.widget_day_normal)
-                    val baseColor = when (dow) {
-                        0 -> accentRose
-                        6 -> saturdayColor
+                    val baseColor = when {
+                        holidayName != null -> holidayColor
+                        dow == 0 -> accentRose
+                        dow == 6 -> saturdayColor
                         else -> primaryText
                     }
                     val color = if (inDisplayedMonth) baseColor else blendWith(baseColor, dimTarget, 0.5f)
                     views.setTextColor(dayId, color)
+                }
+
+                // v1.3.0: 공휴일 짧은 이름 (예: 설날 · 어린이날 · 추석 · 대체공휴일 · 크리스마스)
+                if (holId != 0) {
+                    if (holidayName != null && showHolidayLabel) {
+                        views.setTextViewText(holId, holidayName)
+                        views.setTextViewTextSize(holId, TypedValue.COMPLEX_UNIT_SP, holidayTextSize)
+                        views.setTextColor(
+                            holId,
+                            if (inDisplayedMonth) holidayColor else blendWith(holidayColor, dimTarget, 0.5f)
+                        )
+                        views.setViewVisibility(holId, View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(holId, View.GONE)
+                    }
                 }
 
                 // 이전/다음 달 칸에도 일정 알약을 그대로 보여줘요 (삼성 캘린더처럼)

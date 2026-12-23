@@ -10,7 +10,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 val CreamBg = Color(0xFFFFF9F5)
-val CardWhite = Color(0xFFFFFFFF)
+
+// v1.3.0: cards are slightly translucent so the optional in-app background photo
+// (설정 → 앱 배경사진 ♥) peeks through dreamily behind every screen.
+val CardWhite = Color(0xE9FFFCFA)
+// Solid white for AlertDialogs (kept fully opaque for readability).
+val DialogWhite = Color(0xFFFFFFFF)
 val PinkPastel = Color(0xFFFF9EB5)
 val RoseAccent = Color(0xFFF06292)
 val PinkSoft = Color(0xFFFFE4EC)

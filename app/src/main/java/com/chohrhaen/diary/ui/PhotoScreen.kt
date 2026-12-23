@@ -69,6 +69,7 @@ import com.chohrhaen.diary.data.PhotoProcessor
 import com.chohrhaen.diary.data.PhotoRecord
 import com.chohrhaen.diary.data.SettingsStore
 import com.chohrhaen.diary.ui.theme.CardWhite
+import com.chohrhaen.diary.ui.theme.DialogWhite
 import com.chohrhaen.diary.ui.theme.DangerRed
 import com.chohrhaen.diary.ui.theme.PinkSoft
 import com.chohrhaen.diary.ui.theme.RoseAccent
@@ -419,7 +420,7 @@ private fun PhotoMetaDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardWhite,
+        containerColor = DialogWhite,
         shape = RoundedCornerShape(24.dp),
         title = { Text(text = title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = RoseAccent) },
         text = {

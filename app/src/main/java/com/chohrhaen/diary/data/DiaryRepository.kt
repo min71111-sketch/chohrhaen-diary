@@ -1,6 +1,7 @@
 package com.chohrhaen.diary.data
 
 import android.content.Context
+import com.chohrhaen.diary.reminder.ReminderScheduler
 import com.chohrhaen.diary.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +66,10 @@ class DiaryRepository private constructor(context: Context) {
             _data.value = newData
         }
         WidgetUpdater.updateAll(appContext)
+        try {
+            ReminderScheduler.rescheduleAll(appContext)
+        } catch (_: Exception) {
+        }
         if (SettingsStore(appContext).load().isSupabaseConfigured) {
             SyncEngine.syncAsync(appContext)
         }
@@ -72,14 +77,16 @@ class DiaryRepository private constructor(context: Context) {
     }
 
     // ---------- events ----------
-    fun saveEvent(originalId: String?, event: DiaryEvent) {
+    fun saveEvent(originalId: String?, event: DiaryEvent): String {
+        var finalId = event.id
         commit { d ->
             val now = System.currentTimeMillis()
-            val finalId = if (event.id.startsWith(SAMPLE_PREFIX)) UUID.randomUUID().toString() else event.id
+            finalId = if (event.id.startsWith(SAMPLE_PREFIX)) UUID.randomUUID().toString() else event.id
             val saved = event.copy(id = finalId, updatedAt = now, deleted = false)
             val list = d.events.filterNot { it.id == originalId || it.id == finalId } + saved
             d.copy(events = list.sortedWith(compareBy({ it.date }, { it.time }, { it.title })))
         }
+        return finalId
     }
 
     fun deleteEvent(id: String) {
@@ -90,6 +97,11 @@ class DiaryRepository private constructor(context: Context) {
                 val now = System.currentTimeMillis()
                 d.copy(events = d.events.map { if (it.id == id) it.copy(deleted = true, updatedAt = now) else it })
             }
+        }
+        try {
+            ReminderStore(appContext).remove(id)
+            ReminderScheduler.cancel(appContext, id)
+        } catch (_: Exception) {
         }
     }
 
@@ -198,6 +210,12 @@ class DiaryRepository private constructor(context: Context) {
                 }
             }
         }
+        try {
+            val reminderStore = ReminderStore(appContext)
+            reminderStore.all().keys.forEach { eventId -> ReminderScheduler.cancel(appContext, eventId) }
+            reminderStore.clear()
+        } catch (_: Exception) {
+        }
     }
 
     // ---------- called by SyncEngine after reconciliation ----------
@@ -213,6 +231,10 @@ class DiaryRepository private constructor(context: Context) {
             _data.value = newData
         }
         WidgetUpdater.updateAll(appContext)
+        try {
+            ReminderScheduler.rescheduleAll(appContext)
+        } catch (_: Exception) {
+        }
     }
 
     private fun createSampleData(): DiaryData {

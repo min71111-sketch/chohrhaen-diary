@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.chohrhaen.diary.data.AUTHOR_NAMES
 import com.chohrhaen.diary.data.AppSettings
+import com.chohrhaen.diary.data.BackgroundStore
 import com.chohrhaen.diary.data.DiaryRepository
 import com.chohrhaen.diary.data.RealtimeStatus
 import com.chohrhaen.diary.data.RealtimeSyncManager
@@ -59,6 +62,7 @@ import com.chohrhaen.diary.data.SplashStore
 import com.chohrhaen.diary.data.SyncEngine
 import com.chohrhaen.diary.data.SyncWorker
 import com.chohrhaen.diary.ui.theme.CardWhite
+import com.chohrhaen.diary.ui.theme.CreamBg
 import com.chohrhaen.diary.ui.theme.DangerRed
 import com.chohrhaen.diary.ui.theme.PinkSoft
 import com.chohrhaen.diary.ui.theme.RoseAccent
@@ -90,6 +94,28 @@ fun SettingsScreen(
     var splashEnabled by remember { mutableStateOf(initialSettings.splashEnabled) }
     var splashHasPhoto by remember { mutableStateOf(SplashStore.hasPhoto(context)) }
     var splashPhotoVersion by remember { mutableStateOf(0) }
+
+    // v1.3.0: Supabase 연결 카드 접기/펼치기 — 이미 연결돼 있으면 기본으로 접혀 있어요
+    var supabaseExpanded by remember { mutableStateOf(!initialSettings.isSupabaseConfigured) }
+
+    // v1.3.0: 앱 배경사진 (이 기기에만 비공개 저장)
+    val initialBg = remember { BackgroundStore.load(context) }
+    var bgHasPhoto by remember { mutableStateOf(initialBg.hasPhoto) }
+    var bgMode by remember { mutableStateOf(initialBg.mode) }
+    var bgPhotoVersion by remember { mutableStateOf(0) }
+
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val saved = BackgroundStore.saveFromUri(context, uri)
+            if (saved) {
+                bgHasPhoto = true
+                bgPhotoVersion += 1
+                Toast.makeText(context, "앱 배경사진을 저장했어요 ♥ (이 휴대폰에만 보관)", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "사진을 불러오지 못했어요 ㅠㅠ", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val splashPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -145,6 +171,11 @@ fun SettingsScreen(
         store.setSplashEnabled(enabled)
         splashEnabled = enabled
         settings = settings.copy(splashEnabled = enabled)
+    }
+
+    fun applyBgMode(mode: String) {
+        BackgroundStore.setMode(context, mode)
+        bgMode = BackgroundStore.normalizeMode(mode)
     }
 
     fun applySaved(saved: AppSettings, showToast: Boolean) {
@@ -208,7 +239,13 @@ fun SettingsScreen(
 
         SettingsCard(
             title = "Supabase 연결 · 실시간 동기화 ♥",
-            subtitle = "두 분의 휴대폰을 1~2초 만에 똑같이 맞춰줘요"
+            subtitle = if (supabaseExpanded) "두 분의 휴대폰을 1~2초 만에 똑같이 맞춰줘요" else null,
+            trailing = {
+                CollapseToggle(
+                    expanded = supabaseExpanded,
+                    onClick = { supabaseExpanded = !supabaseExpanded }
+                )
+            }
         ) {
             val statusText: String
             val statusColor: Color
@@ -233,94 +270,108 @@ fun SettingsScreen(
             }
             Row(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(50))
+                    .clickable { supabaseExpanded = !supabaseExpanded }
                     .background(PinkSoft.copy(alpha = 0.6f))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(text = statusText, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = statusColor)
-            }
-
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Project URL") },
-                placeholder = { Text("https://xxxx.supabase.co") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = anonKey,
-                onValueChange = { anonKey = it },
-                label = { Text("Anon Key (anon public)") },
-                placeholder = { Text("eyJhbGciOi...") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = coupleCode,
-                onValueChange = { coupleCode = it },
-                label = { Text("우리 둘만의 방 코드 (couple_code)") },
-                placeholder = { Text("예: chohrhaen-777") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = "초르와 핸, 두 휴대폰(안드로이드 앱 + 아이폰 PWA)에 같은 URL · Anon Key · 방 코드를 입력하면 서로의 일정이 실시간으로 보여요! 비밀스러운 방 코드로 바꾸는 걸 추천해요 ♥",
-                fontSize = 11.sp,
-                color = TextSoft,
-                lineHeight = 16.sp
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = { applySaved(buildCurrentSettings(), showToast = true) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoseAccent, contentColor = Color.White),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(text = "저장하기", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = statusText, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = statusColor)
                 }
-                OutlinedButton(
-                    onClick = {
-                        val current = buildCurrentSettings()
-                        applySaved(current, showToast = false)
-                        syncing = true
-                        scope.launch {
-                            val outcome = SyncEngine.sync(context)
-                            syncing = false
-                            if (outcome.success) {
-                                Toast.makeText(context, outcome.message, Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    enabled = !syncing && settings.isSupabaseConfigured,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
+                if (!supabaseExpanded) {
                     Text(
-                        text = if (syncing) "동기화 중..." else "지금 동기화",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (settings.isSupabaseConfigured) "탭해서 펼치기" else "탭해서 설정하기",
+                        fontSize = 10.sp,
+                        color = TextSoft
                     )
                 }
             }
-            if (syncing) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), color = RoseAccent, strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "동기화 중...", fontSize = 11.sp, color = TextSoft)
+
+            if (supabaseExpanded) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Project URL") },
+                    placeholder = { Text("https://xxxx.supabase.co") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = anonKey,
+                    onValueChange = { anonKey = it },
+                    label = { Text("Anon Key (anon public)") },
+                    placeholder = { Text("eyJhbGciOi...") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = coupleCode,
+                    onValueChange = { coupleCode = it },
+                    label = { Text("우리 둘만의 방 코드 (couple_code)") },
+                    placeholder = { Text("예: chohrhaen-777") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "초르와 핸, 두 휴대폰(안드로이드 앱 + 아이폰 PWA)에 같은 URL · Anon Key · 방 코드를 입력하면 서로의 일정이 실시간으로 보여요! 비밀스러운 방 코드로 바꾸는 걸 추천해요 ♥",
+                    fontSize = 11.sp,
+                    color = TextSoft,
+                    lineHeight = 16.sp
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { applySaved(buildCurrentSettings(), showToast = true) },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoseAccent, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(text = "저장하기", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val current = buildCurrentSettings()
+                            applySaved(current, showToast = false)
+                            syncing = true
+                            scope.launch {
+                                val outcome = SyncEngine.sync(context)
+                                syncing = false
+                                if (outcome.success) {
+                                    Toast.makeText(context, outcome.message, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        enabled = !syncing && settings.isSupabaseConfigured,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (syncing) "동기화 중..." else "지금 동기화",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+                if (syncing) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = RoseAccent, strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "동기화 중...", fontSize = 11.sp, color = TextSoft)
+                    }
+                }
+                if (!syncMessage.isNullOrBlank()) {
+                    Text(text = syncMessage ?: "", fontSize = 11.sp, color = TextSoft, lineHeight = 16.sp)
+                }
+                Text(
+                    text = if (lastSyncAt > 0L) "마지막 동기화: ${formatTimestamp(lastSyncAt)}" else "아직 동기화한 적이 없어요",
+                    fontSize = 11.sp,
+                    color = TextLight
+                )
             }
-            if (!syncMessage.isNullOrBlank()) {
-                Text(text = syncMessage ?: "", fontSize = 11.sp, color = TextSoft, lineHeight = 16.sp)
-            }
-            Text(
-                text = if (lastSyncAt > 0L) "마지막 동기화: ${formatTimestamp(lastSyncAt)}" else "아직 동기화한 적이 없어요",
-                fontSize = 11.sp,
-                color = TextLight
-            )
         }
 
         SettingsCard(
@@ -463,6 +514,113 @@ fun SettingsScreen(
         }
 
         SettingsCard(
+            title = "앱 배경사진 ♥",
+            subtitle = "모든 화면 뒤에 우리 사진이 은은하게 비춰요 (이 휴대폰에만 저장)"
+        ) {
+            if (bgHasPhoto) {
+                key(bgPhotoVersion) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF3EEF0))
+                    ) {
+                        AsyncImage(
+                            model = BackgroundStore.photoFile(context),
+                            contentDescription = "앱 배경사진 미리보기",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(150.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(CreamBg.copy(alpha = BackgroundStore.load(context).overlayAlpha))
+                        )
+                        Text(
+                            text = "글자 위에 겹쳐 보이는 밝기 미리보기예요",
+                            fontSize = 10.sp,
+                            color = TextSoft,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp)
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFFE4EC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "아직 배경사진이 없어요 ♡\n사진을 고르면 앱 화면 뒤에 은은하게 비춰요",
+                        fontSize = 12.sp,
+                        color = TextSoft,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { bgPicker.launch("image/*") },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseAccent, contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (bgHasPhoto) "사진 바꾸기" else "사진 고르기",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (bgHasPhoto) {
+                    OutlinedButton(
+                        onClick = {
+                            BackgroundStore.delete(context)
+                            bgHasPhoto = false
+                            bgPhotoVersion += 1
+                            Toast.makeText(context, "앱 배경사진을 삭제했어요", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(text = "삭제", fontSize = 12.sp, color = DangerRed, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text(text = "배경 밝기 (글자가 잘 읽히도록)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChoiceChip(
+                    label = "은은하게",
+                    selected = bgMode == BackgroundStore.MODE_SOFT,
+                    onClick = { applyBgMode(BackgroundStore.MODE_SOFT) }
+                )
+                ChoiceChip(
+                    label = "보통",
+                    selected = bgMode == BackgroundStore.MODE_NORMAL,
+                    onClick = { applyBgMode(BackgroundStore.MODE_NORMAL) }
+                )
+                ChoiceChip(
+                    label = "선명하게",
+                    selected = bgMode == BackgroundStore.MODE_CLEAR,
+                    onClick = { applyBgMode(BackgroundStore.MODE_CLEAR) }
+                )
+            }
+            Text(
+                text = "사진은 이 휴대폰 안에만 저장돼요 (클라우드·GitHub에 올라가지 않아요 ♥). 배경사진이 없으면 원래의 크림색 배경 그대로 보여요.",
+                fontSize = 11.sp,
+                color = TextSoft,
+                lineHeight = 16.sp
+            )
+        }
+
+        SettingsCard(
             title = "오프닝 사진 ♥",
             subtitle = "앱을 열 때 우리 사진이 잠깐 반짝 나타났다가 사라져요 (이 휴대폰에만 저장)"
         ) {
@@ -592,7 +750,7 @@ fun SettingsScreen(
         }
 
         SettingsCard(title = "앱 정보 ♥", subtitle = null) {
-            Text(text = "초르핸일기장♥ v1.2.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+            Text(text = "초르핸일기장♥ v1.3.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
             Text(
                 text = "우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록 · 홈 위젯\nOffline-first + Supabase 실시간 동기화 (OkHttp WebSocket)",
                 fontSize = 11.sp,
@@ -638,6 +796,7 @@ fun SettingsScreen(
 private fun SettingsCard(
     title: String,
     subtitle: String?,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     Card(
@@ -650,13 +809,41 @@ private fun SettingsCard(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextDark)
-                if (!subtitle.isNullOrBlank()) {
-                    Text(text = subtitle, fontSize = 11.sp, color = TextSoft, lineHeight = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(text = title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextDark)
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(text = subtitle, fontSize = 11.sp, color = TextSoft, lineHeight = 16.sp)
+                    }
+                }
+                if (trailing != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    trailing()
                 }
             }
             content()
         }
+    }
+}
+
+@Composable
+private fun CollapseToggle(expanded: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(PinkSoft.copy(alpha = 0.75f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (expanded) "▲" else "▼",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = RoseAccent
+        )
     }
 }
