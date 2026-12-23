@@ -108,6 +108,7 @@ chohrhaen-diary/
    - 가운데 **♡ 2026년 12월** 탭: 이번 달로 되돌리기
    - 위젯 아무 곳이나 탭: 앱의 **캘린더 탭**이 열림
    - 오늘 날짜는 **핑크 알약**으로 강조, 일정이 있는 날은 작은 글씨/점이 표시돼요.
+   - 앱 **설정 탭 → 위젯 꾸미기 ♥** 에서 **글자 크기(작게/보통/크게/아주 크게)**, **테마(라이트/다크/시스템)**, **배경 투명도(불투명/살짝 투명/투명하게)** 를 누르는 즉시 위젯에 적용할 수 있어요. (미리보기 포함)
 3. 앱을 켜 둔 동안에는 일정을 추가·수정·삭제하거나 **다른 사람의 변경이 실시간으로 들어오면** 위젯이 **즉시** 다시 그려져요.
 4. ⚠️ **솔직히 말하면**: 앱을 완전히 닫은 상태(백그라운드/화면 꺼짐)에서는 Android 배터리 최적화(Doze) 때문에 백그라운드 동기화(WorkManager, 최소 15분 주기)가 **15분~수십 분 늦게** 반영될 수 있어요. 앱을 열면 그 즉시 최신 상태로 맞춰지고 위젯도 갱신돼요.
 
@@ -154,7 +155,9 @@ chohrhaen-diary/
      SUPABASE_URL: 'https://abcdefgh.supabase.co',
      SUPABASE_ANON_KEY: 'eyJhbGciOi...',
      COUPLE_CODE: 'chohrhaen-777',
-     PWA_URL: 'https://<깃허브아이디>.github.io/<저장소이름>/'
+     PWA_URL: 'https://<깃허브아이디>.github.io/<저장소이름>/',
+     FONT_SCALE: 1.0,   // 글자 크기 0.85(작게) ~ 1.3(아주 크게)
+     THEME: 'auto'      // 'light' | 'dark' | 'auto'(아이폰 다크모드 따라가기)
    };
    ```
    (왼쪽 위 제목을 눌러 이름을 `초르핸 달력`으로 저장)
@@ -227,7 +230,7 @@ StateFlow → Compose UI 갱신      ◀──  Realtime WebSocket (postgres_cha
 - [x] 오프라인 우선 영속성(안드로이드 JSON 파일 / PWA localStorage) + Supabase REST/Storage 동기화 + `couple_code` 분리
 - [x] **Supabase Realtime WebSocket으로 1~2초 양방향 동기화** (안드로이드 ↔ 아이폰 PWA ↔ 서로의 위젯)
 - [x] 앱 시작/복귀 시 즉시 동기화, 끊김 시 자동 재연결(지수 백오프), WorkManager 15분 주기 백그라운드 동기화(안드로이드)
-- [x] 설정: 닉네임(초르/핸), Supabase URL·Anon Key·방 코드, 실시간 상태 표시(`실시간 연결됨 ●` / `연결 중...` / `로컬 모드`), 수동 동기화, 위젯 새로고침, 샘플/전체 데이터 삭제
+- [x] 설정: 닉네임(초르/핸), Supabase URL·Anon Key·방 코드, 실시간 상태 표시(`실시간 연결됨 ●` / `연결 중...` / `로컬 모드`), 수동 동기화, 위젯 새로고침, **위젯 꾸미기(글자 크기 4단계 · 라이트/다크/시스템 테마 · 배경 투명도 3단계, 미리보기)**, 샘플/전체 데이터 삭제
 - [x] 아이폰 PWA: iOS 메타 태그, `viewport-fit=cover` + `safe-area-inset-bottom`, manifest, service worker(오프라인 앱 셸), 180/192/512 아이콘
-- [x] iOS Scriptable 달력 위젯 스크립트(Medium/Large/Small, 오프라인 캐시, 탭 시 PWA 열기)
+- [x] iOS Scriptable 달력 위젯 스크립트(Medium/Large/Small, 오프라인 캐시, 탭 시 PWA 열기, `FONT_SCALE` 글자 크기 · `THEME` 라이트/다크/자동 테마)
 - [x] GitHub Actions APK 자동 빌드 + GitHub Pages PWA 자동 배포 워크플로

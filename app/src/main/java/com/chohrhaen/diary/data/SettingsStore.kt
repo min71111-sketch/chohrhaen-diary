@@ -7,7 +7,10 @@ data class AppSettings(
     val supabaseAnonKey: String = "",
     val coupleCode: String = "chohrhaen",
     val myNickname: String = "초르",
-    val lastSyncAt: Long = 0L
+    val lastSyncAt: Long = 0L,
+    val widgetFontScale: Float = 1.0f,
+    val widgetTheme: String = "light",
+    val widgetBgAlpha: Int = 100
 ) {
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.isNotBlank() &&
@@ -18,6 +21,36 @@ data class AppSettings(
     companion object {
         const val DEFAULT_COUPLE_CODE = "chohrhaen"
         const val DEFAULT_NICKNAME = "초르"
+
+        const val WIDGET_THEME_LIGHT = "light"
+        const val WIDGET_THEME_DARK = "dark"
+        const val WIDGET_THEME_SYSTEM = "system"
+
+        const val WIDGET_FONT_SMALL = 0.85f
+        const val WIDGET_FONT_NORMAL = 1.0f
+        const val WIDGET_FONT_LARGE = 1.15f
+        const val WIDGET_FONT_XLARGE = 1.3f
+
+        const val WIDGET_ALPHA_OPAQUE = 100
+        const val WIDGET_ALPHA_SOFT = 85
+        const val WIDGET_ALPHA_CLEAR = 70
+
+        fun normalizeFontScale(scale: Float): Float {
+            if (scale <= 0f) return WIDGET_FONT_NORMAL
+            return scale.coerceIn(WIDGET_FONT_SMALL, WIDGET_FONT_XLARGE)
+        }
+
+        fun normalizeTheme(theme: String?): String = when (theme) {
+            WIDGET_THEME_DARK -> WIDGET_THEME_DARK
+            WIDGET_THEME_SYSTEM -> WIDGET_THEME_SYSTEM
+            WIDGET_THEME_LIGHT -> WIDGET_THEME_LIGHT
+            else -> WIDGET_THEME_LIGHT
+        }
+
+        fun normalizeAlpha(alpha: Int): Int = when {
+            alpha <= 0 -> WIDGET_ALPHA_OPAQUE
+            else -> alpha.coerceIn(WIDGET_ALPHA_CLEAR, WIDGET_ALPHA_OPAQUE)
+        }
     }
 }
 
@@ -29,7 +62,10 @@ class SettingsStore(context: Context) {
         supabaseAnonKey = prefs.getString(KEY_ANON, "") ?: "",
         coupleCode = prefs.getString(KEY_COUPLE, AppSettings.DEFAULT_COUPLE_CODE) ?: AppSettings.DEFAULT_COUPLE_CODE,
         myNickname = prefs.getString(KEY_NICKNAME, AppSettings.DEFAULT_NICKNAME) ?: AppSettings.DEFAULT_NICKNAME,
-        lastSyncAt = prefs.getLong(KEY_LAST_SYNC, 0L)
+        lastSyncAt = prefs.getLong(KEY_LAST_SYNC, 0L),
+        widgetFontScale = AppSettings.normalizeFontScale(prefs.getFloat(KEY_WIDGET_FONT_SCALE, AppSettings.WIDGET_FONT_NORMAL)),
+        widgetTheme = AppSettings.normalizeTheme(prefs.getString(KEY_WIDGET_THEME, AppSettings.WIDGET_THEME_LIGHT)),
+        widgetBgAlpha = AppSettings.normalizeAlpha(prefs.getInt(KEY_WIDGET_BG_ALPHA, AppSettings.WIDGET_ALPHA_OPAQUE))
     )
 
     fun save(settings: AppSettings) {
@@ -39,6 +75,9 @@ class SettingsStore(context: Context) {
             .putString(KEY_COUPLE, settings.coupleCode.trim().ifBlank { AppSettings.DEFAULT_COUPLE_CODE })
             .putString(KEY_NICKNAME, settings.myNickname)
             .putLong(KEY_LAST_SYNC, settings.lastSyncAt)
+            .putFloat(KEY_WIDGET_FONT_SCALE, AppSettings.normalizeFontScale(settings.widgetFontScale))
+            .putString(KEY_WIDGET_THEME, AppSettings.normalizeTheme(settings.widgetTheme))
+            .putInt(KEY_WIDGET_BG_ALPHA, AppSettings.normalizeAlpha(settings.widgetBgAlpha))
             .apply()
     }
 
@@ -52,6 +91,18 @@ class SettingsStore(context: Context) {
         prefs.edit().putInt(KEY_WIDGET_OFFSET, offset.coerceIn(-120, 120)).apply()
     }
 
+    fun setWidgetFontScale(scale: Float) {
+        prefs.edit().putFloat(KEY_WIDGET_FONT_SCALE, AppSettings.normalizeFontScale(scale)).apply()
+    }
+
+    fun setWidgetTheme(theme: String) {
+        prefs.edit().putString(KEY_WIDGET_THEME, AppSettings.normalizeTheme(theme)).apply()
+    }
+
+    fun setWidgetBgAlpha(alpha: Int) {
+        prefs.edit().putInt(KEY_WIDGET_BG_ALPHA, AppSettings.normalizeAlpha(alpha)).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "chohrhaen_settings"
         private const val KEY_URL = "supabase_url"
@@ -60,5 +111,8 @@ class SettingsStore(context: Context) {
         private const val KEY_NICKNAME = "my_nickname"
         private const val KEY_LAST_SYNC = "last_sync_at"
         private const val KEY_WIDGET_OFFSET = "widget_month_offset"
+        private const val KEY_WIDGET_FONT_SCALE = "widget_font_scale"
+        private const val KEY_WIDGET_THEME = "widget_theme"
+        private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
     }
 }

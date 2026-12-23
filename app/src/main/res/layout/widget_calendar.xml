@@ -22,7 +22,7 @@
             android:includeFontPadding="false"
             android:text="&#8249;"
             android:textColor="#F06292"
-            android:textSize="14dp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:includeFontPadding="false"
             android:text="&#9825; 2026&#45380; 12&#50900;"
             android:textColor="#F06292"
-            android:textSize="13dp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
@@ -46,7 +46,7 @@
             android:includeFontPadding="false"
             android:text="&#8250;"
             android:textColor="#F06292"
-            android:textSize="14dp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -56,6 +56,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
         <TextView
+            android:id="@+id/widget_weekday_0"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -63,9 +64,10 @@
             android:includeFontPadding="false"
             android:text="일"
             android:textColor="#F06292"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_1"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -73,9 +75,10 @@
             android:includeFontPadding="false"
             android:text="월"
             android:textColor="#9A8A92"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_2"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -83,9 +86,10 @@
             android:includeFontPadding="false"
             android:text="화"
             android:textColor="#9A8A92"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_3"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -93,9 +97,10 @@
             android:includeFontPadding="false"
             android:text="수"
             android:textColor="#9A8A92"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_4"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -103,9 +108,10 @@
             android:includeFontPadding="false"
             android:text="목"
             android:textColor="#9A8A92"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_5"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -113,9 +119,10 @@
             android:includeFontPadding="false"
             android:text="금"
             android:textColor="#9A8A92"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/widget_weekday_6"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -123,7 +130,7 @@
             android:includeFontPadding="false"
             android:text="토"
             android:textColor="#7E9BD6"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -155,7 +162,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_0_event"
@@ -166,7 +173,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -184,7 +191,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_1_event"
@@ -195,7 +202,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -213,7 +220,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_2_event"
@@ -224,7 +231,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -242,7 +249,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_3_event"
@@ -253,7 +260,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -271,7 +278,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_4_event"
@@ -282,7 +289,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -300,7 +307,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_5_event"
@@ -311,7 +318,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -329,7 +336,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_6_event"
@@ -340,7 +347,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -366,7 +373,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_7_event"
@@ -377,7 +384,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -395,7 +402,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_8_event"
@@ -406,7 +413,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -424,7 +431,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_9_event"
@@ -435,7 +442,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -453,7 +460,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_10_event"
@@ -464,7 +471,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -482,7 +489,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_11_event"
@@ -493,7 +500,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -511,7 +518,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_12_event"
@@ -522,7 +529,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -540,7 +547,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_13_event"
@@ -551,7 +558,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -577,7 +584,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_14_event"
@@ -588,7 +595,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -606,7 +613,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_15_event"
@@ -617,7 +624,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -635,7 +642,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_16_event"
@@ -646,7 +653,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -664,7 +671,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_17_event"
@@ -675,7 +682,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -693,7 +700,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_18_event"
@@ -704,7 +711,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -722,7 +729,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_19_event"
@@ -733,7 +740,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -751,7 +758,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_20_event"
@@ -762,7 +769,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -788,7 +795,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_21_event"
@@ -799,7 +806,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -817,7 +824,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_22_event"
@@ -828,7 +835,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -846,7 +853,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_23_event"
@@ -857,7 +864,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -875,7 +882,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_24_event"
@@ -886,7 +893,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -904,7 +911,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_25_event"
@@ -915,7 +922,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -933,7 +940,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_26_event"
@@ -944,7 +951,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -962,7 +969,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_27_event"
@@ -973,7 +980,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -999,7 +1006,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_28_event"
@@ -1010,7 +1017,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1028,7 +1035,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_29_event"
@@ -1039,7 +1046,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1057,7 +1064,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_30_event"
@@ -1068,7 +1075,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1086,7 +1093,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_31_event"
@@ -1097,7 +1104,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1115,7 +1122,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_32_event"
@@ -1126,7 +1133,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1144,7 +1151,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_33_event"
@@ -1155,7 +1162,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1173,7 +1180,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_34_event"
@@ -1184,7 +1191,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -1210,7 +1217,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_35_event"
@@ -1221,7 +1228,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1239,7 +1246,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_36_event"
@@ -1250,7 +1257,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1268,7 +1275,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_37_event"
@@ -1279,7 +1286,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1297,7 +1304,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_38_event"
@@ -1308,7 +1315,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1326,7 +1333,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_39_event"
@@ -1337,7 +1344,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1355,7 +1362,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_40_event"
@@ -1366,7 +1373,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
 
@@ -1384,7 +1391,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#4A3B42"
-                    android:textSize="10dp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/cell_41_event"
@@ -1395,7 +1402,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#FF8FB1"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:visibility="invisible" />
             </LinearLayout>
         </LinearLayout>
@@ -1409,12 +1416,13 @@
         android:paddingTop="2dp">
 
         <TextView
+            android:id="@+id/widget_footer_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:text="&#45796;&#44032;&#50724;&#45716; &#51068;&#51221; &#9829;"
             android:textColor="#FF9EB5"
-            android:textSize="8dp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <TextView
@@ -1427,7 +1435,7 @@
             android:maxLines="2"
             android:text="&#45796;&#44032;&#50724;&#45716; &#51068;&#51221;&#51060; &#50630;&#50612;&#50836; &#9829;"
             android:textColor="#4A3B42"
-            android:textSize="8dp" />
+            android:textSize="8sp" />
     </LinearLayout>
 
 </LinearLayout>

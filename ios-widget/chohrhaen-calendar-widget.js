@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // [사용 방법]
 // 1. App Store에서 무료 앱 "Scriptable" 설치
-// 2. Scriptable → 오른쪽 위 + → 아래 CONFIG 4개 값을 채우고 이름을 "초르핸 달력"으로 저장
+// 2. Scriptable → 오른쪽 위 + → 아래 CONFIG 값을 채우고(연결 4개 + 꾸미기 2개) 이름을 "초르핸 달력"으로 저장
 // 3. 홈 화면 길게 누르기 → + → Scriptable → Medium(중형) 또는 Large(대형) 위젯 추가
 // 4. 위젯 길게 누르기 → Edit Widget → Script 에서 "초르핸 달력" 선택
 // ※ 위젯을 탭하면 PWA_URL(초르핸일기장♥ 웹앱)이 열립니다!
@@ -16,11 +16,15 @@ const CONFIG = {
   SUPABASE_URL: '',            // 예: 'https://abcdefgh.supabase.co'
   SUPABASE_ANON_KEY: '',       // anon public key (eyJ...)
   COUPLE_CODE: 'chohrhaen',    // 안드로이드 앱·PWA 설정에 입력한 것과 같은 방 코드
-  PWA_URL: ''                  // 예: 'https://아이디.github.io/chohrhaen-diary/' (탭하면 열릴 웹앱 주소)
+  PWA_URL: '',                 // 예: 'https://아이디.github.io/chohrhaen-diary/' (탭하면 열릴 웹앱 주소)
+
+  // ---- 위젯 꾸미기 (원하는 값으로 바꿔 보세요!) ----
+  FONT_SCALE: 1.0,             // 글자 크기: 0.85(작게) / 1.0(보통) / 1.15(크게) / 1.3(아주 크게)
+  THEME: 'auto'                // 테마: 'light'(라이트) / 'dark'(다크) / 'auto'(아이폰 다크모드 따라가기)
 };
 // ====================================================================
 
-const COLORS = {
+const LIGHT_COLORS = {
   creamBg: '#FFF9F5',
   cardBg: '#FFFDFB',
   white: '#FFFFFF',
@@ -31,8 +35,57 @@ const COLORS = {
   textSoft: '#9A8A92',
   textLight: '#C4B5BB',
   sunday: '#F06292',
-  saturday: '#7E9BD6'
+  saturday: '#7E9BD6',
+  todayBg: '#F06292',
+  todayText: '#FFFFFF',
+  pillIdle: '#FFFFFF'
 };
+
+const DARK_COLORS = {
+  creamBg: '#1F1B22',
+  cardBg: '#2B2530',
+  white: '#F6EDF2',
+  rose: '#FF8FB1',
+  pinkPastel: '#FF8FB1',
+  pinkSoft: '#3D2C37',
+  textDark: '#F6EDF2',
+  textSoft: '#B7A7B2',
+  textLight: '#6E5F69',
+  sunday: '#FF8FB1',
+  saturday: '#8FB2F0',
+  todayBg: '#F06292',
+  todayText: '#FFFFFF',
+  pillIdle: '#F6EDF2'
+};
+
+let COLORS = LIGHT_COLORS;
+
+function fontScale() {
+  const s = Number(CONFIG.FONT_SCALE);
+  if (!s || isNaN(s)) return 1.0;
+  return Math.max(0.85, Math.min(1.3, s));
+}
+
+function fs(size) {
+  return Math.round(size * fontScale() * 2) / 2;
+}
+
+function resolvePalette() {
+  const theme = String(CONFIG.THEME || 'auto').toLowerCase();
+  let dark = false;
+  if (theme === 'dark') {
+    dark = true;
+  } else if (theme === 'light') {
+    dark = false;
+  } else {
+    try {
+      dark = Device.isUsingDarkAppearance();
+    } catch (e) {
+      dark = false;
+    }
+  }
+  return dark ? DARK_COLORS : LIGHT_COLORS;
+}
 
 const TAG_COLORS = {
   '데이트': '#FF8FB1',
@@ -204,11 +257,11 @@ function addHeader(parent, year, month, compact) {
   row.layoutHorizontally();
   row.centerAlignContent();
   const title = row.addText('♡ ' + year + '년 ' + (month + 1) + '월');
-  title.font = Font.boldSystemFont(compact ? 12 : 15);
+  title.font = Font.boldSystemFont(fs(compact ? 12 : 15));
   title.textColor = color(COLORS.rose);
   row.addSpacer();
   const label = row.addText('초르핸일기장♥');
-  label.font = Font.systemFont(compact ? 8 : 9);
+  label.font = Font.systemFont(fs(compact ? 8 : 9));
   label.textColor = color(COLORS.pinkPastel);
   return row;
 }
@@ -224,7 +277,7 @@ function addWeekdayRow(parent, cellW, fontSize) {
     cell.centerAlignContent();
     cell.addSpacer();
     const t = cell.addText(WEEKDAYS[i]);
-    t.font = Font.boldSystemFont(fontSize);
+    t.font = Font.boldSystemFont(fs(fontSize));
     t.textColor = color(i === 0 ? COLORS.sunday : (i === 6 ? COLORS.saturday : COLORS.textSoft));
     cell.addSpacer();
   }
@@ -239,18 +292,19 @@ function addDayCell(row, opts) {
   cell.centerAlignContent();
   cell.spacing = 1;
 
-  const pillHeight = opts.fontSize + 5;
+  const scaledFont = fs(opts.fontSize);
+  const pillHeight = Math.min(opts.cellH, scaledFont + 5);
   const pill = cell.addStack();
   pill.layoutHorizontally();
   pill.centerAlignContent();
   pill.size = new Size(opts.cellW, pillHeight);
   pill.cornerRadius = Math.round(pillHeight / 2);
-  pill.backgroundColor = opts.isToday ? color(COLORS.rose) : color(COLORS.white, 0);
+  pill.backgroundColor = opts.isToday ? color(COLORS.todayBg) : color(COLORS.pillIdle, 0);
   pill.addSpacer();
   const dayText = pill.addText(String(opts.dayNum));
-  dayText.font = opts.isToday ? Font.boldSystemFont(opts.fontSize) : Font.systemFont(opts.fontSize);
+  dayText.font = opts.isToday ? Font.boldSystemFont(scaledFont) : Font.systemFont(scaledFont);
   if (opts.isToday) {
-    dayText.textColor = color(COLORS.white);
+    dayText.textColor = color(COLORS.todayText);
   } else if (opts.isDim) {
     dayText.textColor = color(COLORS.textLight);
   } else if (opts.dow === 0) {
@@ -313,13 +367,13 @@ function addMonthGrid(parent, year, month, eventsByDate, opts) {
 function addUpcomingList(parent, events, maxCount, headerText, compact) {
   if (headerText) {
     const title = parent.addText(headerText);
-    title.font = Font.boldSystemFont(compact ? 9 : 10);
+    title.font = Font.boldSystemFont(fs(compact ? 9 : 10));
     title.textColor = color(COLORS.rose);
     parent.addSpacer(3);
   }
   if (!events.length) {
     const empty = parent.addText('다가오는 일정이 없어요 ♥');
-    empty.font = Font.systemFont(compact ? 9 : 10);
+    empty.font = Font.systemFont(fs(compact ? 9 : 10));
     empty.textColor = color(COLORS.textSoft);
     return;
   }
@@ -346,12 +400,12 @@ function addUpcomingList(parent, events, maxCount, headerText, compact) {
       dayLabel = ed ? ((ed.getMonth() + 1) + '/' + ed.getDate()) : e.date;
     }
     const labelText = row.addText(dayLabel);
-    labelText.font = Font.boldSystemFont(compact ? 8.5 : 9.5);
+    labelText.font = Font.boldSystemFont(fs(compact ? 8.5 : 9.5));
     labelText.textColor = color(tagColor(e.colorTag));
     labelText.lineLimit = 1;
 
     const titleText = row.addText(e.title + (e.time ? ' · ' + e.time : ''));
-    titleText.font = Font.systemFont(compact ? 9.5 : 10.5);
+    titleText.font = Font.systemFont(fs(compact ? 9.5 : 10.5));
     titleText.textColor = color(COLORS.textDark);
     titleText.lineLimit = 1;
     titleText.minimumScaleFactor = 0.7;
@@ -371,7 +425,7 @@ function addStatusNote(widget, info) {
     text = '일정을 불러오지 못했어요 ㅠㅠ';
   }
   const note = widget.addText(text);
-  note.font = Font.systemFont(8);
+  note.font = Font.systemFont(fs(8));
   note.textColor = color(COLORS.rose);
   note.lineLimit = 1;
   note.minimumScaleFactor = 0.7;
@@ -466,12 +520,12 @@ function buildSmallWidget(events, info) {
   const now = new Date();
   const today = todayStr();
   const title = card.addText('♡ ' + now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월');
-  title.font = Font.boldSystemFont(11);
+  title.font = Font.boldSystemFont(fs(11));
   title.textColor = color(COLORS.rose);
 
   const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
   const todayLabel = card.addText('오늘 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + dayNames[now.getDay()] + ')');
-  todayLabel.font = Font.systemFont(8.5);
+  todayLabel.font = Font.systemFont(fs(8.5));
   todayLabel.textColor = color(COLORS.textSoft);
   card.addSpacer(3);
 
@@ -488,7 +542,7 @@ function buildSmallWidget(events, info) {
       dot.cornerRadius = 3;
       dot.backgroundColor = color(tagColor(e.colorTag));
       const t = row.addText((e.time ? e.time + ' ' : '') + e.title);
-      t.font = Font.systemFont(9.5);
+      t.font = Font.systemFont(fs(9.5));
       t.textColor = color(COLORS.textDark);
       t.lineLimit = 1;
       t.minimumScaleFactor = 0.7;
@@ -500,16 +554,16 @@ function buildSmallWidget(events, info) {
       const diff = daysBetween(today, next.date);
       const dLabel = diff <= 0 ? 'D-DAY' : ('D-' + diff);
       const dText = card.addText(dLabel);
-      dText.font = Font.boldSystemFont(18);
+      dText.font = Font.boldSystemFont(fs(18));
       dText.textColor = color(tagColor(next.colorTag));
       const nText = card.addText(next.title);
-      nText.font = Font.boldSystemFont(10);
+      nText.font = Font.boldSystemFont(fs(10));
       nText.textColor = color(COLORS.textDark);
       nText.lineLimit = 2;
       nText.minimumScaleFactor = 0.7;
     } else {
       const none = card.addText('다가오는 일정이 없어요 ♥');
-      none.font = Font.systemFont(9);
+      none.font = Font.systemFont(fs(9));
       none.textColor = color(COLORS.textSoft);
     }
   }
@@ -517,12 +571,12 @@ function buildSmallWidget(events, info) {
   card.addSpacer();
   if (!info.configured || info.fromCache || info.error) {
     const note = card.addText(!info.configured ? '⚙️ CONFIG 입력 필요' : (info.fromCache ? '오프라인 캐시 ♥' : '불러오기 실패 ㅠㅠ'));
-    note.font = Font.systemFont(7.5);
+    note.font = Font.systemFont(fs(7.5));
     note.textColor = color(COLORS.rose);
     note.lineLimit = 1;
   } else if (CONFIG.PWA_URL) {
     const hint = card.addText('탭해서 앱 열기 ♥');
-    hint.font = Font.systemFont(7.5);
+    hint.font = Font.systemFont(fs(7.5));
     hint.textColor = color(COLORS.pinkPastel);
   }
   return widget;
@@ -530,6 +584,7 @@ function buildSmallWidget(events, info) {
 
 // ---------------------- main ----------------------
 async function main() {
+  COLORS = resolvePalette();
   const info = await loadEvents();
   const family = (typeof config !== 'undefined' && config.widgetFamily) ? config.widgetFamily : 'large';
   let widget;
@@ -554,10 +609,11 @@ async function main() {
 
 main().catch(function (e) {
   try {
+    try { COLORS = resolvePalette(); } catch (err2) {}
     const w = new ListWidget();
     w.backgroundColor = color(COLORS.creamBg);
     const t = w.addText('초르핸일기장♥\n잠시 후 다시 시도해 주세요 ㅠㅠ\n' + String(e));
-    t.font = Font.systemFont(11);
+    t.font = Font.systemFont(fs(11));
     t.textColor = color(COLORS.rose);
     if (typeof config !== 'undefined' && config.runsInWidget) {
       Script.setWidget(w);

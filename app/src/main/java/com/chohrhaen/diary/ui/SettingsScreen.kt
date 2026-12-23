@@ -2,7 +2,9 @@ package com.chohrhaen.diary.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +72,9 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
     var anonKey by remember { mutableStateOf(initialSettings.supabaseAnonKey) }
     var coupleCode by remember { mutableStateOf(initialSettings.coupleCode) }
     var myNickname by remember { mutableStateOf(initialSettings.myNickname) }
+    var widgetFontScale by remember { mutableStateOf(initialSettings.widgetFontScale) }
+    var widgetTheme by remember { mutableStateOf(initialSettings.widgetTheme) }
+    var widgetBgAlpha by remember { mutableStateOf(initialSettings.widgetBgAlpha) }
 
     val realtimeStatus by RealtimeSyncManager.status.collectAsState()
     val liveLastSyncAt by SyncEngine.lastSyncAt.collectAsState()
@@ -85,6 +91,27 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         coupleCode = coupleCode.trim().ifBlank { AppSettings.DEFAULT_COUPLE_CODE },
         myNickname = myNickname
     )
+
+    fun applyWidgetFontScale(scale: Float) {
+        store.setWidgetFontScale(scale)
+        widgetFontScale = scale
+        settings = settings.copy(widgetFontScale = scale)
+        WidgetUpdater.updateAll(context)
+    }
+
+    fun applyWidgetTheme(theme: String) {
+        store.setWidgetTheme(theme)
+        widgetTheme = theme
+        settings = settings.copy(widgetTheme = theme)
+        WidgetUpdater.updateAll(context)
+    }
+
+    fun applyWidgetBgAlpha(alpha: Int) {
+        store.setWidgetBgAlpha(alpha)
+        widgetBgAlpha = alpha
+        settings = settings.copy(widgetBgAlpha = alpha)
+        WidgetUpdater.updateAll(context)
+    }
 
     fun applySaved(saved: AppSettings, showToast: Boolean) {
         val previous = settings
@@ -263,6 +290,145 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         }
 
         SettingsCard(
+            title = "위젯 꾸미기 ♥",
+            subtitle = "탭하면 홈 화면 위젯에 바로 적용돼요 (저장 버튼 없이 즉시 반영!)"
+        ) {
+            val fontLabel = when {
+                widgetFontScale <= AppSettings.WIDGET_FONT_SMALL + 0.01f -> "작게"
+                widgetFontScale < AppSettings.WIDGET_FONT_LARGE - 0.01f -> "보통"
+                widgetFontScale < AppSettings.WIDGET_FONT_XLARGE - 0.01f -> "크게"
+                else -> "아주 크게"
+            }
+            val themeLabel = when (widgetTheme) {
+                AppSettings.WIDGET_THEME_DARK -> "다크(차콜)"
+                AppSettings.WIDGET_THEME_SYSTEM -> "시스템 따라가기"
+                else -> "라이트(크림)"
+            }
+            val alphaLabel = when {
+                widgetBgAlpha <= AppSettings.WIDGET_ALPHA_CLEAR -> "투명하게"
+                widgetBgAlpha <= AppSettings.WIDGET_ALPHA_SOFT -> "살짝 투명"
+                else -> "불투명"
+            }
+            val systemDark = isSystemInDarkTheme()
+            val previewDark = when (widgetTheme) {
+                AppSettings.WIDGET_THEME_DARK -> true
+                AppSettings.WIDGET_THEME_LIGHT -> false
+                else -> systemDark
+            }
+            val previewAlpha = widgetBgAlpha / 100f
+            val previewBg = if (previewDark) {
+                Color(0xFF1F1B22).copy(alpha = previewAlpha)
+            } else {
+                Color(0xFFFFFDFB).copy(alpha = previewAlpha)
+            }
+            val previewAccent = if (previewDark) Color(0xFFFF8FB1) else Color(0xFFF06292)
+            val previewText = if (previewDark) Color(0xFFF6EDF2) else Color(0xFF4A3B42)
+
+            Text(text = "위젯 글자 크기", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChoiceChip(
+                    label = "작게",
+                    selected = widgetFontScale == AppSettings.WIDGET_FONT_SMALL,
+                    onClick = { applyWidgetFontScale(AppSettings.WIDGET_FONT_SMALL) }
+                )
+                ChoiceChip(
+                    label = "보통",
+                    selected = widgetFontScale == AppSettings.WIDGET_FONT_NORMAL,
+                    onClick = { applyWidgetFontScale(AppSettings.WIDGET_FONT_NORMAL) }
+                )
+                ChoiceChip(
+                    label = "크게",
+                    selected = widgetFontScale == AppSettings.WIDGET_FONT_LARGE,
+                    onClick = { applyWidgetFontScale(AppSettings.WIDGET_FONT_LARGE) }
+                )
+                ChoiceChip(
+                    label = "아주 크게",
+                    selected = widgetFontScale == AppSettings.WIDGET_FONT_XLARGE,
+                    onClick = { applyWidgetFontScale(AppSettings.WIDGET_FONT_XLARGE) }
+                )
+            }
+
+            Text(text = "위젯 테마", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChoiceChip(
+                    label = "라이트",
+                    selected = widgetTheme == AppSettings.WIDGET_THEME_LIGHT,
+                    onClick = { applyWidgetTheme(AppSettings.WIDGET_THEME_LIGHT) }
+                )
+                ChoiceChip(
+                    label = "다크",
+                    selected = widgetTheme == AppSettings.WIDGET_THEME_DARK,
+                    onClick = { applyWidgetTheme(AppSettings.WIDGET_THEME_DARK) },
+                    selectedBg = Color(0xFF2B2530),
+                    selectedText = Color(0xFFFF8FB1)
+                )
+                ChoiceChip(
+                    label = "시스템",
+                    selected = widgetTheme == AppSettings.WIDGET_THEME_SYSTEM,
+                    onClick = { applyWidgetTheme(AppSettings.WIDGET_THEME_SYSTEM) }
+                )
+            }
+
+            Text(text = "위젯 배경 투명도", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChoiceChip(
+                    label = "불투명",
+                    selected = widgetBgAlpha == AppSettings.WIDGET_ALPHA_OPAQUE,
+                    onClick = { applyWidgetBgAlpha(AppSettings.WIDGET_ALPHA_OPAQUE) }
+                )
+                ChoiceChip(
+                    label = "살짝 투명",
+                    selected = widgetBgAlpha == AppSettings.WIDGET_ALPHA_SOFT,
+                    onClick = { applyWidgetBgAlpha(AppSettings.WIDGET_ALPHA_SOFT) }
+                )
+                ChoiceChip(
+                    label = "투명하게",
+                    selected = widgetBgAlpha == AppSettings.WIDGET_ALPHA_CLEAR,
+                    onClick = { applyWidgetBgAlpha(AppSettings.WIDGET_ALPHA_CLEAR) }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFFFFE4EC), Color(0xFFE9E0FF))))
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(previewBg)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "♡ 12월",
+                            fontSize = (13f * widgetFontScale).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = previewAccent
+                        )
+                        Text(
+                            text = "23",
+                            fontSize = (10f * widgetFontScale).sp,
+                            color = previewText
+                        )
+                    }
+                }
+                Text(
+                    text = "지금 위젯: 글자 $fontLabel · $themeLabel · $alphaLabel\n탭하면 위젯에 바로 적용돼요 ♥",
+                    fontSize = 11.sp,
+                    color = TextSoft,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        SettingsCard(
             title = "홈 화면 위젯 ♥",
             subtitle = "홈 화면을 길게 눌러 [위젯] → [초르핸일기장♥ 캘린더]를 추가해 보세요"
         ) {
@@ -305,7 +471,7 @@ fun SettingsScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
         }
 
         SettingsCard(title = "앱 정보 ♥", subtitle = null) {
-            Text(text = "초르핸일기장♥ v1.0.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
+            Text(text = "초르핸일기장♥ v1.1.0", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextDark)
             Text(
                 text = "우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록 · 홈 위젯\nOffline-first + Supabase 실시간 동기화 (OkHttp WebSocket)",
                 fontSize = 11.sp,
