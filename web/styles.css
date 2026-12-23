@@ -870,3 +870,280 @@ body.has-bg-photo .memo-card.pinned { background: rgba(255, 245, 248, 0.88); }
   justify-content: center;
   text-align: center;
 }
+
+/* ============================================================
+   v1.4.0 — 설정 메뉴 → 하위 페이지 · 미니 커플 사진
+   ============================================================ */
+
+/* ---------- App header with mini couple photos ---------- */
+.app-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.app-title-wrap .app-title { min-width: 0; }
+
+.mini-couple-badge {
+  --av: 30px;
+  --ov: 11px;
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: calc(var(--av) * 2 - var(--ov));
+  height: var(--av);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  vertical-align: middle;
+}
+.mini-couple-badge:active { transform: scale(0.96); }
+.mini-couple-badge .mini-avatar {
+  position: absolute;
+  top: 0;
+  width: var(--av);
+  height: var(--av);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #FFE4EC, #E9E0FF);
+  color: #FF8FB1;
+  font-size: calc(var(--av) * 0.42);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(240, 98, 146, 0.18);
+}
+.mini-couple-badge .mini-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.mini-couple-badge .mini-avatar.av1 { left: 0; z-index: 1; }
+.mini-couple-badge .mini-avatar.av2 { left: var(--ov); z-index: 2; }
+.mini-couple-badge .mini-avatar-heart {
+  position: absolute;
+  left: calc(var(--av) * 0.5 + var(--ov) * 0.5 - var(--av) * 0.28);
+  top: calc(var(--av) * 0.5 - var(--av) * 0.28);
+  width: calc(var(--av) * 0.56);
+  height: calc(var(--av) * 0.56);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--rose);
+  font-size: calc(var(--av) * 0.3);
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  box-shadow: 0 1px 4px rgba(240, 98, 146, 0.25);
+}
+.profile-avatars { --av: 44px; --ov: 16px; }
+
+/* ---------- Tilted mini Polaroid sticker (memo header) ---------- */
+.memo-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.memo-head-left > div { min-width: 0; }
+.mini-polaroid-sticker {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 46px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #fff;
+  transform: rotate(-7deg);
+  box-shadow: 0 3px 8px rgba(240, 98, 146, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.mini-polaroid-sticker:active { transform: rotate(-7deg) scale(0.95); }
+.mini-polaroid-sticker img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
+.mini-polaroid-sticker .placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #FFE4EC, #E9E0FF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rose);
+  font-size: 16px;
+  font-weight: 800;
+}
+.memo-mini-sticker { width: 40px; height: 42px; }
+
+/* ---------- Mini photo badge in the D-Day strip ---------- */
+.dday-mini-photo {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, #FFE4EC, #E9E0FF);
+  box-shadow: 0 2px 6px rgba(240, 98, 146, 0.2);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FF8FB1;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+.dday-mini-photo:active { transform: scale(0.94); }
+.dday-mini-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---------- Settings main: couple profile card + menu list ---------- */
+.couple-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--card-white);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.couple-profile-card:active { transform: scale(0.99); }
+.couple-profile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.couple-profile-title { font-size: 17px; font-weight: 800; color: var(--text-dark); letter-spacing: -0.2px; }
+.couple-profile-title .heart { color: var(--pink-pastel); font-size: 15px; }
+.couple-profile-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.menu-chevron { flex: 0 0 auto; font-size: 22px; line-height: 1; color: var(--text-light); font-weight: 800; }
+
+.settings-menu { padding: 4px 0; }
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  background: transparent;
+  border-radius: 0;
+}
+.menu-row:active { background: #FFF3F7; }
+.menu-row + .menu-row { border-top: 1px solid rgba(240, 226, 231, 0.8); }
+.menu-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(255, 228, 236, 0.75);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+.menu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.menu-title { font-size: 14px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-summary { font-size: 11px; font-weight: 700; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-summary.status-connected { color: #3E9B6B; }
+.menu-summary.status-connecting { color: #D9982F; }
+.menu-summary.status-disconnected { color: var(--danger); }
+
+/* ---------- Settings sub-page header (← 설정) ---------- */
+.settings-sub-head { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.settings-back-btn {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 228, 236, 0.75);
+  color: var(--rose);
+  font-size: 13px;
+  font-weight: 800;
+}
+.settings-back-btn:active { transform: scale(0.96); }
+.settings-sub-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; color: var(--rose); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Settings → D-Day management ---------- */
+.settings-dday-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-dday-head > div { flex: 1; min-width: 0; }
+.settings-dday-list { display: flex; flex-direction: column; gap: 8px; }
+.settings-dday-empty {
+  text-align: center;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 16px 8px;
+  background: #FFF7F9;
+  border-radius: 14px;
+}
+.settings-dday-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #FFE4EC, #E9E0FF);
+}
+.settings-dday-item .dd-emoji { font-size: 16px; }
+.settings-dday-item .dd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.settings-dday-item .dd-label { font-size: 13px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings-dday-item .dd-date { font-size: 10.5px; color: var(--text-soft); }
+.settings-dday-item .dd-badge { font-size: 12px; font-weight: 800; color: var(--rose); white-space: nowrap; }
+.dd-mini-btn { flex: 0 0 auto; font-size: 11px; font-weight: 700; padding: 5px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.7); color: var(--rose); }
+.dd-mini-btn.danger { color: var(--danger); }
+
+/* ---------- Settings → Mini couple photos ---------- */
+.mini-slots { display: flex; flex-direction: column; gap: 8px; }
+.mini-slot { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: #FFF3F7; }
+.mini-slot-thumb {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFE4EC, #E9E0FF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FF8FB1;
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(240, 98, 146, 0.15);
+}
+.mini-slot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.mini-slot-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mini-slot-title { font-size: 13px; font-weight: 700; color: var(--text-dark); }
+.mini-slot-status { font-size: 10.5px; color: var(--text-soft); line-height: 1.35; }
+.mini-slot-status.custom { color: var(--rose); font-weight: 700; }
+.mini-slot-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.mini-slot-actions .btn { font-size: 11px; padding: 6px 11px; }
+.mini-slot-del { font-size: 11px; font-weight: 700; color: var(--danger); padding: 4px 6px; }
+.mini-preview-row { display: flex; flex-direction: column; gap: 10px; }
+.mini-preview-item { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-soft); line-height: 1.4; }
+.mini-preview-item .mini-polaroid-sticker { width: 34px; height: 36px; }
+.mini-preview-item .mini-preview-circle {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFE4EC, #E9E0FF);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FF8FB1;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(240, 98, 146, 0.18);
+}
+.mini-preview-item .mini-preview-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.has-bg-photo .couple-profile-card { background: rgba(255, 253, 251, 0.86); }
+
+/* v1.4.0 steering: user controls for mini couple photos */
+.mini-couple-badge.single { width: var(--av); }
+.mini-couple-badge.single .mini-avatar.av1 { left: 0; }
+.mini-switch-block {
+  border-radius: 14px;
+  background: #FFF7F9;
+  padding: 8px 10px;
+}
+.mini-switch-block > * + * { margin-top: 2px; }
+.mini-slot-status.hidden-state { color: var(--text-light); }

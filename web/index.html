@@ -42,9 +42,13 @@
     <!-- Header -->
     <header class="app-header">
       <div class="app-title-row">
-        <div class="app-title">
-          <h1>초르핸일기장<span class="heart">♥</span></h1>
-          <p class="app-subtitle">우리 둘만의 소소한 기록 ♡</p>
+        <div class="app-title-wrap">
+          <!-- v1.4.0: 미니 커플 사진 (겹친 동그라미 두 장 · 탭하면 설정 → 미니 커플 사진) -->
+          <button type="button" class="mini-couple-badge header-mini-couple" id="header-mini-couple" aria-label="미니 커플 사진 설정 열기"></button>
+          <div class="app-title">
+            <h1>초르핸일기장<span class="heart">♥</span></h1>
+            <p class="app-subtitle">우리 둘만의 소소한 기록 ♡</p>
+          </div>
         </div>
         <div class="header-badges">
           <span id="live-badge" class="live-badge hidden">실시간 연결됨 ●</span>
@@ -85,9 +89,13 @@
       <!-- 메모장 -->
       <section id="screen-memos" class="screen" aria-label="공유 메모장">
         <div class="section-head top">
-          <div>
-            <h2 class="screen-title">공유 메모장 ♥</h2>
-            <p class="muted small">우리 둘의 메모와 체크리스트</p>
+          <div class="memo-head-left">
+            <!-- v1.4.0: 살짝 기울어진 미니 커플 폴라로이드 스티커 ♥ -->
+            <button type="button" class="mini-polaroid-sticker memo-mini-sticker" id="memo-mini-sticker" aria-label="미니 커플 사진 설정 열기"></button>
+            <div>
+              <h2 class="screen-title">공유 메모장 ♥</h2>
+              <p class="muted small">우리 둘의 메모와 체크리스트</p>
+            </div>
           </div>
           <button type="button" class="btn primary pill" id="add-memo-btn">＋ 새 메모</button>
         </div>
@@ -108,101 +116,252 @@
         <div id="photo-feed"></div>
       </section>
 
-      <!-- 설정 -->
+      <!-- 설정 (v1.4.0: 메뉴 목록 → 하위 페이지) -->
       <section id="screen-settings" class="screen" aria-label="설정">
-        <h2 class="screen-title">설정 ⚙️</h2>
-        <p class="muted small">우리 둘만의 연결을 관리해요</p>
 
-        <div class="card settings-card">
-          <h3>내 닉네임 ♥</h3>
-          <p class="muted small">새 일정·메모·사진의 기본 작성자로 표시돼요</p>
-          <div class="chip-row" id="nickname-chips"></div>
+        <!-- ================= 설정 메인 메뉴 ================= -->
+        <div id="settings-main" class="settings-page">
+          <h2 class="screen-title">설정 ⚙️</h2>
+          <p class="muted small">우리 둘만의 연결을 관리해요</p>
+
+          <button type="button" class="couple-profile-card" id="settings-profile-card" aria-label="미니 커플 사진 설정 열기">
+            <span class="mini-couple-badge profile-avatars" id="profile-avatars"></span>
+            <span class="couple-profile-text">
+              <span class="couple-profile-title">초르 <span class="heart">♥</span> 핸</span>
+              <span class="couple-profile-meta">
+                <span class="author-badge" id="profile-nick-badge">♥ 초르</span>
+                <span class="muted small" id="profile-mini-count">미니 커플 사진 0/3장</span>
+              </span>
+            </span>
+            <span class="menu-chevron">›</span>
+          </button>
+
+          <div class="card settings-menu" id="settings-menu">
+            <button type="button" class="menu-row" data-settings-page="nickname">
+              <span class="menu-icon">💗</span>
+              <span class="menu-text"><span class="menu-title">내 닉네임</span><span class="menu-summary" id="sum-nickname">초르</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="supabase">
+              <span class="menu-icon">🔄</span>
+              <span class="menu-text"><span class="menu-title">Supabase 연결 · 실시간 동기화</span><span class="menu-summary" id="sum-supabase">로컬 모드</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="dday">
+              <span class="menu-icon">🎯</span>
+              <span class="menu-text"><span class="menu-title">디데이(D-Day) 관리</span><span class="menu-summary" id="sum-dday">0개 등록됨</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="home">
+              <span class="menu-icon">🏠</span>
+              <span class="menu-text"><span class="menu-title">홈 화면 · 위젯 안내</span><span class="menu-summary" id="sum-home">아이폰 PWA · Scriptable</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="splash">
+              <span class="menu-icon">✨</span>
+              <span class="menu-text"><span class="menu-title">오프닝 사진</span><span class="menu-summary" id="sum-splash">기본 하트</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="background">
+              <span class="menu-icon">🖼️</span>
+              <span class="menu-text"><span class="menu-title">앱 배경사진</span><span class="menu-summary" id="sum-background">기본 크림</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="miniphoto">
+              <span class="menu-icon">💞</span>
+              <span class="menu-text"><span class="menu-title">미니 커플 사진</span><span class="menu-summary" id="sum-miniphoto">0/3장</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+            <button type="button" class="menu-row" data-settings-page="about">
+              <span class="menu-icon">📦</span>
+              <span class="menu-text"><span class="menu-title">앱 정보 · 데이터</span><span class="menu-summary" id="sum-about">v1.4.0</span></span>
+              <span class="menu-chevron">›</span>
+            </button>
+          </div>
+          <div class="bottom-spacer"></div>
         </div>
 
-        <div class="card settings-card" id="supabase-card">
-          <div class="settings-card-head">
-            <div class="settings-card-head-text">
-              <h3>Supabase 연결 · 실시간 동기화 ♥</h3>
-              <p class="muted small" id="supabase-sub">초르의 안드로이드 앱과 핸의 아이폰을 1~2초 만에 똑같이 맞춰줘요</p>
+        <!-- ================= 하위: 내 닉네임 ================= -->
+        <div class="settings-page hidden" data-settings-view="nickname">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">내 닉네임</span>
+          </div>
+          <div class="card settings-card">
+            <h3>내 닉네임 ♥</h3>
+            <p class="muted small">새 일정·메모·사진의 기본 작성자로 표시돼요</p>
+            <div class="chip-row" id="nickname-chips"></div>
+            <p class="muted small">지금 내 닉네임 <span class="author-badge" id="nickname-preview-badge">♥ 초르</span></p>
+          </div>
+          <div class="bottom-spacer"></div>
+        </div>
+
+        <!-- ================= 하위: Supabase 연결 ================= -->
+        <div class="settings-page hidden" data-settings-view="supabase">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">Supabase 연결 · 실시간 동기화</span>
+          </div>
+          <div class="card settings-card" id="supabase-card">
+            <div class="settings-card-head">
+              <div class="settings-card-head-text">
+                <h3>Supabase 연결 · 실시간 동기화 ♥</h3>
+                <p class="muted small" id="supabase-sub">초르의 안드로이드 앱과 핸의 아이폰을 1~2초 만에 똑같이 맞춰줘요</p>
+              </div>
             </div>
-            <button type="button" class="collapse-toggle" id="supabase-toggle" aria-label="Supabase 연결 접기/펼치기" aria-expanded="false">▼</button>
+            <div id="supabase-status-row" class="status-row">
+              <div id="realtime-pill" class="status-pill">로컬 모드 (이 기기에만 저장)</div>
+              <span id="supabase-hint" class="muted small"></span>
+            </div>
+            <div id="supabase-body" class="supabase-body">
+              <label class="field-label" for="inp-url">Project URL</label>
+              <input id="inp-url" class="text-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxx.supabase.co" />
+              <label class="field-label" for="inp-key">Anon Key (anon public)</label>
+              <input id="inp-key" class="text-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJhbGciOi..." />
+              <label class="field-label" for="inp-couple">우리 둘만의 방 코드 (couple_code)</label>
+              <input id="inp-couple" class="text-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: chohrhaen-777" />
+              <p class="muted small">안드로이드 앱과 같은 URL · Anon Key · 방 코드를 입력하면 같은 데이터를 실시간으로 공유해요! 비밀스러운 방 코드로 바꾸는 걸 추천해요 ♥</p>
+              <div class="btn-row">
+                <button type="button" class="btn primary pill" id="save-settings-btn">저장하기</button>
+                <button type="button" class="btn outline pill" id="sync-now-btn">지금 동기화</button>
+              </div>
+              <p id="sync-message" class="muted small"></p>
+              <p id="last-sync" class="muted small faint">아직 동기화한 적이 없어요</p>
+            </div>
           </div>
-          <div id="supabase-status-row" class="status-row">
-            <div id="realtime-pill" class="status-pill">로컬 모드 (이 기기에만 저장)</div>
-            <span id="supabase-hint" class="muted small"></span>
+          <div class="bottom-spacer"></div>
+        </div>
+
+        <!-- ================= 하위: 디데이(D-Day) 관리 ================= -->
+        <div class="settings-page hidden" data-settings-view="dday">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">디데이(D-Day) 관리</span>
           </div>
-          <div id="supabase-body" class="supabase-body">
-            <label class="field-label" for="inp-url">Project URL</label>
-            <input id="inp-url" class="text-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxx.supabase.co" />
-            <label class="field-label" for="inp-key">Anon Key (anon public)</label>
-            <input id="inp-key" class="text-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="eyJhbGciOi..." />
-            <label class="field-label" for="inp-couple">우리 둘만의 방 코드 (couple_code)</label>
-            <input id="inp-couple" class="text-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: chohrhaen-777" />
-            <p class="muted small">안드로이드 앱과 같은 URL · Anon Key · 방 코드를 입력하면 같은 데이터를 실시간으로 공유해요! 비밀스러운 방 코드로 바꾸는 걸 추천해요 ♥</p>
+          <div class="card settings-card">
+            <div class="settings-dday-head">
+              <div>
+                <h3>디데이(D-Day) 관리 ♥</h3>
+                <p class="muted small">기념일은 +N일, 다가오는 날은 D-N으로 세요. 두 휴대폰이 실시간으로 함께 봐요</p>
+              </div>
+              <button type="button" class="btn primary pill small-btn" id="settings-dday-add">＋ 디데이 추가</button>
+            </div>
+            <div id="settings-dday-list"></div>
+          </div>
+          <div class="bottom-spacer"></div>
+        </div>
+
+        <!-- ================= 하위: 홈 화면 · 위젯 안내 (iPhone) ================= -->
+        <div class="settings-page hidden" data-settings-view="home">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">홈 화면 · 위젯 안내</span>
+          </div>
+          <div class="card settings-card">
+            <h3>아이폰 홈 화면 앱 ♥</h3>
+            <p class="muted small">Safari에서 공유 버튼(⬆️) → <b>[홈 화면에 추가]</b>를 누르면 진짜 앱처럼 전체 화면으로 쓸 수 있어요.</p>
+            <p class="muted small">※ 아이폰 PWA에는 안드로이드 같은 기본 홈 위젯이 없어요. 대신 무료 앱 <b>Scriptable</b>로 달력 위젯을 만들 수 있어요 (README의 ios-widget 안내 참고 ♥).</p>
+          </div>
+          <div class="card settings-card">
+            <h3>일정 알림 안내 ♥</h3>
+            <p class="muted small">앱을 열면 <b>오늘의 일정 알림 배너</b>가 달력 맨 위에 떠요. 아이폰 홈 화면 앱(PWA)은 별도의 푸시 서버 없이 백그라운드 알림을 보낼 수 없어서, 정해진 시간에 알림을 울리는 기능은 안드로이드 앱에만 있어요. (아이폰은 기본 캘린더 앱의 알림을 함께 써 주세요 ♥)</p>
+          </div>
+          <div class="bottom-spacer"></div>
+        </div>
+
+        <!-- ================= 하위: 오프닝 사진 ================= -->
+        <div class="settings-page hidden" data-settings-view="splash">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">오프닝 사진</span>
+          </div>
+          <div class="card settings-card">
+            <h3>오프닝 사진 ♥</h3>
+            <p class="muted small">앱을 열 때 우리 사진이 잠깐 반짝 나타났다가 사라져요 (이 아이폰에만 저장)</p>
+            <div id="splash-preview-wrap"></div>
             <div class="btn-row">
-              <button type="button" class="btn primary pill" id="save-settings-btn">저장하기</button>
-              <button type="button" class="btn outline pill" id="sync-now-btn">지금 동기화</button>
+              <label class="btn primary pill file-btn" for="splash-input">사진 고르기</label>
+              <input id="splash-input" type="file" accept="image/*" hidden />
+              <button type="button" class="btn outline pill small-btn" id="splash-preview-btn">미리보기</button>
+              <button type="button" class="btn outline danger pill small-btn hidden" id="splash-delete-btn">삭제</button>
             </div>
-            <p id="sync-message" class="muted small"></p>
-            <p id="last-sync" class="muted small faint">아직 동기화한 적이 없어요</p>
+            <label class="switch-row"><span>오프닝 화면 켜기</span><input type="checkbox" id="splash-enabled-toggle" /></label>
+            <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). 사진을 고르지 않으면 귀여운 하트 화면이 나오고, 화면을 탭하면 바로 넘어가요.</p>
           </div>
+          <div class="bottom-spacer"></div>
         </div>
 
-        <div class="card settings-card">
-          <h3>아이폰 홈 화면 앱 ♥</h3>
-          <p class="muted small">Safari에서 공유 버튼(⬆️) → <b>[홈 화면에 추가]</b>를 누르면 진짜 앱처럼 전체 화면으로 쓸 수 있어요. 아래 [홈 화면에 추가] 안내를 따라 해 보세요!</p>
-          <p class="muted small">※ 아이폰 PWA에는 안드로이드 같은 기본 홈 위젯이 없어요. 대신 무료 앱 <b>Scriptable</b>로 달력 위젯을 만들 수 있어요 (README의 ios-widget 안내 참고 ♥).</p>
-        </div>
-
-        <div class="card settings-card">
-          <h3>오프닝 사진 ♥</h3>
-          <p class="muted small">앱을 열 때 우리 사진이 잠깐 반짝 나타났다가 사라져요 (이 아이폰에만 저장)</p>
-          <div id="splash-preview-wrap"></div>
-          <div class="btn-row">
-            <label class="btn primary pill file-btn" for="splash-input">사진 고르기</label>
-            <input id="splash-input" type="file" accept="image/*" hidden />
-            <button type="button" class="btn outline pill small-btn" id="splash-preview-btn">미리보기</button>
-            <button type="button" class="btn outline danger pill small-btn hidden" id="splash-delete-btn">삭제</button>
+        <!-- ================= 하위: 앱 배경사진 ================= -->
+        <div class="settings-page hidden" data-settings-view="background">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">앱 배경사진</span>
           </div>
-          <label class="switch-row"><span>오프닝 화면 켜기</span><input type="checkbox" id="splash-enabled-toggle" /></label>
-          <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). 사진을 고르지 않으면 귀여운 하트 화면이 나오고, 화면을 탭하면 바로 넘어가요.</p>
-        </div>
-
-        <div class="card settings-card">
-          <h3>앱 배경사진 ♥</h3>
-          <p class="muted small">모든 화면 뒤에 우리 사진이 은은하게 비춰요 (이 아이폰에만 저장)</p>
-          <div id="bg-preview-wrap"></div>
-          <div class="btn-row">
-            <button type="button" class="btn primary pill" id="bg-pick-btn">사진 고르기</button>
-            <input id="bg-input" type="file" accept="image/*" hidden />
-            <button type="button" class="btn outline danger pill small-btn hidden" id="bg-delete-btn">삭제</button>
+          <div class="card settings-card">
+            <h3>앱 배경사진 ♥</h3>
+            <p class="muted small">모든 화면 뒤에 우리 사진이 은은하게 비춰요 (이 아이폰에만 저장)</p>
+            <div id="bg-preview-wrap"></div>
+            <div class="btn-row">
+              <button type="button" class="btn primary pill" id="bg-pick-btn">사진 고르기</button>
+              <input id="bg-input" type="file" accept="image/*" hidden />
+              <button type="button" class="btn outline danger pill small-btn hidden" id="bg-delete-btn">삭제</button>
+            </div>
+            <p class="muted small">배경 밝기 (글자가 잘 읽히도록)</p>
+            <div class="chip-row" id="bg-mode-chips"></div>
+            <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). 배경사진이 없으면 원래의 크림색 배경 그대로 보여요.</p>
           </div>
-          <p class="muted small">배경 밝기 (글자가 잘 읽히도록)</p>
-          <div class="chip-row" id="bg-mode-chips"></div>
-          <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). 배경사진이 없으면 원래의 크림색 배경 그대로 보여요.</p>
+          <div class="bottom-spacer"></div>
         </div>
 
-        <div class="card settings-card">
-          <h3>일정 알림 안내 ♥</h3>
-          <p class="muted small">앱을 열면 <b>오늘의 일정 알림 배너</b>가 달력 맨 위에 떠요. 아이폰 홈 화면 앱(PWA)은 별도의 푸시 서버 없이 백그라운드 알림을 보낼 수 없어서, 정해진 시간에 알림을 울리는 기능은 안드로이드 앱에만 있어요. (아이폰은 기본 캘린더 앱의 알림을 함께 써 주세요 ♥)</p>
-        </div>
-
-        <div class="card settings-card">
-          <h3>데이터 관리 ♥</h3>
-          <p class="muted small">샘플은 눈에 띄지 않게 지우면 돼요</p>
-          <div class="btn-row">
-            <button type="button" class="btn outline pill small-btn" id="clear-samples-btn">샘플 데이터 지우기</button>
-            <button type="button" class="btn outline danger pill small-btn" id="clear-all-btn">모든 데이터 삭제</button>
+        <!-- ================= 하위: 미니 커플 사진 (v1.4.0) ================= -->
+        <div class="settings-page hidden" data-settings-view="miniphoto">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">미니 커플 사진</span>
           </div>
+          <div class="card settings-card">
+            <h3>미니 커플 사진 ♥</h3>
+            <p class="muted small">앱 안에 보일지 · 어떤 사진을 넣을지 · 뺄지 모두 내가 정해요 (이 아이폰에만 저장)</p>
+            <div class="mini-switch-block">
+              <label class="switch-row"><span>앱 안에 미니 사진 표시하기</span><input type="checkbox" id="mini-visible-toggle" /></label>
+              <p class="muted small" id="mini-visible-hint">끄면 달력 헤더 · 디데이 줄 · 메모장 · 설정 프로필에서 미니 사진이 모두 숨겨져요.</p>
+              <label class="switch-row"><span>빈 자리는 최근 사진기록으로 채우기</span><input type="checkbox" id="mini-gallery-toggle" /></label>
+              <p class="muted small" id="mini-gallery-hint">켜면 아직 고르지 않은 자리에 최근 공유 사진이 대신 보여요. 끄면 빈 자리는 앱에 표시되지 않아요 (설정 화면에서만 하트로 보여요).</p>
+            </div>
+            <div id="mini-photo-slots" class="mini-slots"></div>
+            <input id="mini-photo-input" type="file" accept="image/*" hidden />
+            <p class="muted small">사진은 이 기기의 브라우저 저장소에만 보관돼요 (Supabase · GitHub에 올라가지 않아요 ♥). ‘빼기(삭제)’를 누르면 그 사진이 삭제돼요.</p>
+          </div>
+          <div class="card settings-card">
+            <h3>어디에 보이나요? ♥</h3>
+            <p class="muted small">앱 곳곳의 미니 사진을 탭하면 이 화면으로 돌아와요</p>
+            <div class="mini-preview-row" id="mini-preview-showcase"></div>
+          </div>
+          <div class="bottom-spacer"></div>
         </div>
 
-        <div class="card settings-card">
-          <h3>앱 정보 ♥</h3>
-          <p class="small"><b>초르핸일기장♥ v1.3.0 (PWA)</b></p>
-          <p class="muted small">우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록<br />Offline-first + Supabase 실시간 동기화 (WebSocket)</p>
-          <p class="rose small bold">Made with ♥ for 초르 &amp; 핸</p>
+        <!-- ================= 하위: 앱 정보 · 데이터 ================= -->
+        <div class="settings-page hidden" data-settings-view="about">
+          <div class="settings-sub-head">
+            <button type="button" class="settings-back-btn" data-settings-back>← 설정</button>
+            <span class="settings-sub-title">앱 정보 · 데이터</span>
+          </div>
+          <div class="card settings-card">
+            <h3>앱 정보 ♥</h3>
+            <p class="small"><b>초르핸일기장♥ v1.4.0 (PWA)</b></p>
+            <p class="muted small">우리 둘만의 공유 일기장 — 캘린더 · 메모장 · 사진기록<br />Offline-first + Supabase 실시간 동기화 (WebSocket)</p>
+            <p class="rose small bold">Made with ♥ for 초르 &amp; 핸</p>
+          </div>
+          <div class="card settings-card">
+            <h3>데이터 관리 ♥</h3>
+            <p class="muted small">샘플은 눈에 띄지 않게 지우면 돼요</p>
+            <div class="btn-row">
+              <button type="button" class="btn outline pill small-btn" id="clear-samples-btn">샘플 데이터 지우기</button>
+              <button type="button" class="btn outline danger pill small-btn" id="clear-all-btn">모든 데이터 삭제</button>
+            </div>
+          </div>
+          <div class="bottom-spacer"></div>
         </div>
-        <div class="bottom-spacer"></div>
       </section>
     </main>
 

@@ -17,7 +17,17 @@ object PhotoProcessor {
     const val MAX_DIMENSION = 1280
     const val JPEG_QUALITY = 80
 
-    fun processToFile(context: Context, uri: Uri, targetFile: File): ProcessedPhoto? {
+    /**
+     * v1.4.0: maxDimension & quality are optional so small "미니 커플 사진" slots can be
+     * compressed much smaller (e.g. 480px / 82%) while all existing callers keep 1280px / 80%.
+     */
+    fun processToFile(
+        context: Context,
+        uri: Uri,
+        targetFile: File,
+        maxDimension: Int = MAX_DIMENSION,
+        quality: Int = JPEG_QUALITY
+    ): ProcessedPhoto? {
         return try {
             val resolver = context.contentResolver
 
@@ -28,7 +38,7 @@ object PhotoProcessor {
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
             val options = BitmapFactory.Options().apply {
-                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DIMENSION)
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
             }
             val decoded = resolver.openInputStream(uri)?.use { input ->
                 BitmapFactory.decodeStream(input, null, options)
@@ -36,12 +46,12 @@ object PhotoProcessor {
 
             val orientation = readOrientation(resolver, uri)
             val oriented = applyOrientation(decoded, orientation)
-            val scaled = scaleToMaxDimension(oriented, MAX_DIMENSION)
+            val scaled = scaleToMaxDimension(oriented, maxDimension)
 
             targetFile.parentFile?.mkdirs()
             var ok = false
             FileOutputStream(targetFile).use { out ->
-                ok = scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                ok = scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(40, 100), out)
             }
             if (!ok) {
                 targetFile.delete()

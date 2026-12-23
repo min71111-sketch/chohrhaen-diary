@@ -104,11 +104,13 @@ fun CalendarScreen(
     repo: DiaryRepository,
     modifier: Modifier = Modifier,
     addEventTrigger: Long = 0L,
-    onAddEventHandled: () -> Unit = {}
+    onAddEventHandled: () -> Unit = {},
+    onOpenMiniPhotos: () -> Unit = {}
 ) {
     val data by repo.data.collectAsState()
     val context = LocalContext.current
     val myNickname = remember { SettingsStore(context).load().myNickname }
+    val miniSlots = rememberMiniPhotoDisplay(context, data)
     val reminderStore = remember { ReminderStore(context) }
     val today = remember { LocalDate.now() }
 
@@ -187,6 +189,13 @@ fun CalendarScreen(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // v1.4.0: 미니 커플 사진 ♥ — 겹친 동그라미 두 장 (탭하면 설정 → 미니 커플 사진)
+            MiniCoupleAvatars(
+                slots = miniSlots,
+                avatarSize = 34.dp,
+                modifier = Modifier.padding(end = 10.dp),
+                onClick = onOpenMiniPhotos
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "초르핸일기장", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = RoseAccent)
@@ -211,6 +220,17 @@ fun CalendarScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // v1.4.0: 디데이 줄 옆 미니 커플 사진 배지 ♥ (탭하면 설정 → 미니 커플 사진)
+            // 설정에서 ‘표시 안 함’을 끄거나 자리가 비어 있으면 숨겨져요
+            val ddayMini = miniSlots.getOrNull(2)
+            if (ddayMini != null && ddayMini.visible) {
+                MiniPhotoCircle(
+                    file = ddayMini.file,
+                    size = 30.dp,
+                    seed = 2,
+                    modifier = Modifier.clickable(onClick = onOpenMiniPhotos)
+                )
+            }
             ddays.forEach { (memoId, record) ->
                 Row(
                     modifier = Modifier
@@ -976,7 +996,7 @@ private fun EventEditorDialog(
 }
 
 @Composable
-private fun DdayEditorDialog(
+fun DdayEditorDialog(
     initial: DdayRecord?,
     today: LocalDate,
     onDismiss: () -> Unit,

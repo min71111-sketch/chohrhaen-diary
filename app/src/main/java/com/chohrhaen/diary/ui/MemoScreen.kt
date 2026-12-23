@@ -66,10 +66,15 @@ import com.chohrhaen.diary.ui.theme.TextSoft
 import java.util.UUID
 
 @Composable
-fun MemoScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
+fun MemoScreen(
+    repo: DiaryRepository,
+    modifier: Modifier = Modifier,
+    onOpenMiniPhotos: () -> Unit = {}
+) {
     val data by repo.data.collectAsState()
     val context = LocalContext.current
     val myNickname = remember { SettingsStore(context).load().myNickname }
+    val miniSlots = rememberMiniPhotoDisplay(context, data)
     var showEditor by remember { mutableStateOf(false) }
     var editingMemo by remember { mutableStateOf<MemoNote?>(null) }
     var deleteTarget by remember { mutableStateOf<MemoNote?>(null) }
@@ -91,7 +96,22 @@ fun MemoScreen(repo: DiaryRepository, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "공유 메모장 ♥", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = RoseAccent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // v1.4.0: 메모장 헤더의 살짝 기울어진 미니 커플 폴라로이드 스티커 ♥
+                    // 설정에서 숨김으로 바꿀 수 있어요
+                    val memoMini = miniSlots.getOrNull(0)
+                    if (memoMini != null && memoMini.visible) {
+                        MiniPolaroidSticker(
+                            file = memoMini.file,
+                            size = 24.dp,
+                            rotation = -7f,
+                            seed = 0,
+                            modifier = Modifier.padding(end = 8.dp),
+                            onClick = onOpenMiniPhotos
+                        )
+                    }
+                    Text(text = "공유 메모장 ♥", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = RoseAccent)
+                }
                 Text(text = "우리 둘의 메모와 체크리스트", fontSize = 12.sp, color = TextSoft)
             }
             Button(

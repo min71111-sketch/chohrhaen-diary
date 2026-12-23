@@ -49,6 +49,7 @@ import com.chohrhaen.diary.reminder.ReminderScheduler
 import com.chohrhaen.diary.ui.CalendarScreen
 import com.chohrhaen.diary.ui.MemoScreen
 import com.chohrhaen.diary.ui.PhotoScreen
+import com.chohrhaen.diary.ui.SETTINGS_PAGE_MINI_PHOTO
 import com.chohrhaen.diary.ui.SettingsScreen
 import com.chohrhaen.diary.ui.SplashOverlay
 import com.chohrhaen.diary.ui.theme.ChohrhaenTheme
@@ -178,6 +179,12 @@ private fun MainApp(
     val bgRevision by BackgroundStore.revision.collectAsState()
     val bgState = remember(bgRevision) { BackgroundStore.load(context) }
     val hasBgPhoto = bgState.hasPhoto
+    // v1.4.0: 미니 커플 사진을 탭하면 설정 → 미니 커플 사진 하위 페이지로 이동
+    var pendingSettingsPage by remember { mutableStateOf<String?>(null) }
+    val openMiniPhotos: () -> Unit = {
+        pendingSettingsPage = SETTINGS_PAGE_MINI_PHOTO
+        onSelectTab(3)
+    }
     val tabs = listOf(
         DiaryTab(0, "캘린더", Icons.Filled.DateRange),
         DiaryTab(1, "메모장", Icons.Filled.Edit),
@@ -238,18 +245,25 @@ private fun MainApp(
                     .imePadding()
             ) {
                 when (selectedTab) {
-                    1 -> MemoScreen(repo = repo, modifier = Modifier.fillMaxSize())
+                    1 -> MemoScreen(
+                        repo = repo,
+                        modifier = Modifier.fillMaxSize(),
+                        onOpenMiniPhotos = openMiniPhotos
+                    )
                     2 -> PhotoScreen(repo = repo, modifier = Modifier.fillMaxSize())
                     3 -> SettingsScreen(
                         repo = repo,
                         modifier = Modifier.fillMaxSize(),
-                        onPreviewSplash = onPreviewSplash
+                        onPreviewSplash = onPreviewSplash,
+                        openPageRequest = pendingSettingsPage,
+                        onPageRequestHandled = { pendingSettingsPage = null }
                     )
                     else -> CalendarScreen(
                         repo = repo,
                         modifier = Modifier.fillMaxSize(),
                         addEventTrigger = addEventTrigger,
-                        onAddEventHandled = onAddEventHandled
+                        onAddEventHandled = onAddEventHandled,
+                        onOpenMiniPhotos = openMiniPhotos
                     )
                 }
             }

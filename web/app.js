@@ -40,8 +40,14 @@
   var TAG_DEFAULT_KEY = { '데이트': 'pink', '기념일': 'coral', '여행': 'blue', '병원': 'green', '일상': 'purple' };
   var SPLASH_PHOTO_KEY = 'chohrhaen_splash_photo_v1';
   var BG_PHOTO_KEY = 'chohrhaen_bg_photo_v1';
+  // v1.4.0: 미니 커플 사진 (최대 3장 · 이 기기의 localStorage 에만 비공개 보관)
+  var MINI_PHOTO_KEYS = ['chohrhaen_mini_photo_v1_1', 'chohrhaen_mini_photo_v1_2', 'chohrhaen_mini_photo_v1_3'];
+  var MINI_VISIBLE_KEY = 'chohrhaen_mini_visible_v1';
+  var MINI_GALLERY_FALLBACK_KEY = 'chohrhaen_mini_gallery_fallback_v1';
   var DDAY_TITLE = '__DDAY__';
   var DDAY_EMOJIS = ['♥', '💍', '🎂', '✈️', '🎉', '🌸'];
+  var SETTINGS_PAGES = ['main', 'nickname', 'supabase', 'dday', 'home', 'splash', 'background', 'miniphoto', 'about'];
+  var APP_VERSION = '1.4.0';
 
   var state = {
     settings: loadSettings(),
@@ -55,8 +61,10 @@
     realtimeStatus: 'disconnected',
     syncMessage: '',
     syncing: false,
-    supabaseExpanded: false,
-    todayBannerDismissed: false
+    supabaseExpanded: true,
+    todayBannerDismissed: false,
+    settingsPage: 'main',
+    miniPhotoTargetSlot: 1
   };
 
   var realtime = {
@@ -364,6 +372,226 @@
     });
     var input = byId('bg-input');
     if (input) input.value = '';
+  }
+
+  /* ---------------- v1.4.0: cute mini couple photos (device-private) ---------------- */
+  function loadMiniPhoto(slot) {
+    try { return localStorage.getItem(MINI_PHOTO_KEYS[slot - 1]) || ''; } catch (e) { return ''; }
+  }
+  function saveMiniPhoto(slot, dataUrl) {
+    try { localStorage.setItem(MINI_PHOTO_KEYS[slot - 1], dataUrl); return true; } catch (e) { return false; }
+  }
+  function removeMiniPhoto(slot) {
+    try { localStorage.removeItem(MINI_PHOTO_KEYS[slot - 1]); } catch (e) {}
+  }
+  function countMiniPhotos() {
+    var n = 0;
+    for (var i = 1; i <= MINI_PHOTO_KEYS.length; i++) {
+      if (loadMiniPhoto(i)) n += 1;
+    }
+    return n;
+  }
+  // fallback: newest shared gallery photos (slot 1 -> newest, slot 2 -> 2nd, slot 3 -> 3rd)
+  function recentGalleryPhotoSrc(index) {
+    var photos = state.data.photos.filter(function (p) { return !p.deleted; }).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    var srcs = [];
+    for (var i = 0; i < photos.length && srcs.length <= index; i++) {
+      var src = photoSrc(photos[i]);
+      if (src) srcs.push(src);
+    }
+    return srcs[index] || '';
+  }
+  // v1.4.0 steering: the user decides whether mini photos show at all & whether empty slots borrow gallery photos
+  function isMiniPhotosVisible() {
+    try { return localStorage.getItem(MINI_VISIBLE_KEY) !== '0'; } catch (e) { return true; }
+  }
+  function setMiniPhotosVisible(visible) {
+    try { localStorage.setItem(MINI_VISIBLE_KEY, visible ? '1' : '0'); } catch (e) {}
+  }
+  function useMiniPhotoGalleryFallback() {
+    try { return localStorage.getItem(MINI_GALLERY_FALLBACK_KEY) !== '0'; } catch (e) { return true; }
+  }
+  function setUseMiniPhotoGalleryFallback(enabled) {
+    try { localStorage.setItem(MINI_GALLERY_FALLBACK_KEY, enabled ? '1' : '0'); } catch (e) {}
+  }
+  // { src, visible, custom, gallery } for a slot 1..3
+  function miniPhotoSlot(slot) {
+    var custom = loadMiniPhoto(slot);
+    var master = isMiniPhotosVisible();
+    if (custom) return { src: custom, visible: master, custom: true, gallery: false };
+    if (useMiniPhotoGalleryFallback()) {
+      var g = recentGalleryPhotoSrc(slot - 1) || '';
+      return { src: g, visible: master, custom: false, gallery: !!g };
+    }
+    // fallback OFF → an empty slot stays hidden across the app
+    return { src: '', visible: false, custom: false, gallery: false };
+  }
+  // preview src for the Settings slot card (custom, else gallery when fallback ON, else '')
+  function miniPhotoPreviewSrc(slot) {
+    var custom = loadMiniPhoto(slot);
+    if (custom) return custom;
+    if (useMiniPhotoGalleryFallback()) return recentGalleryPhotoSrc(slot - 1) || '';
+    return '';
+  }
+  function miniPhotoSrc(slot) {
+    return miniPhotoSlot(slot).src;
+  }
+  function miniAvatarInner(src) {
+    return src ? '<img src="' + esc(src) + '" alt="미니 커플 사진" />' : '♥';
+  }
+  function renderMiniCoupleBadge(el) {
+    if (!el) return;
+    var vis = [];
+    var a = miniPhotoSlot(1);
+    var b = miniPhotoSlot(2);
+    if (a.visible) vis.push(a);
+    if (b.visible) vis.push(b);
+    if (!vis.length) {
+      // hidden: master switch OFF, or empty slots with gallery fallback OFF
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      el.classList.remove('single');
+      return;
+    }
+    el.classList.remove('hidden');
+    if (vis.length === 1) {
+      el.classList.add('single');
+      el.innerHTML = '<span class="mini-avatar av1">' + miniAvatarInner(vis[0].src) + '</span>';
+      return;
+    }
+    el.classList.remove('single');
+    el.innerHTML = '<span class="mini-avatar av1">' + miniAvatarInner(vis[0].src) + '</span>' +
+      '<span class="mini-avatar-heart">♥</span>' +
+      '<span class="mini-avatar av2">' + miniAvatarInner(vis[1].src) + '</span>';
+  }
+  function renderMiniChrome() {
+    renderMiniCoupleBadge(byId('header-mini-couple'));
+    renderMiniCoupleBadge(byId('profile-avatars'));
+    var sticker = byId('memo-mini-sticker');
+    if (sticker) {
+      var slot1 = miniPhotoSlot(1);
+      if (slot1.visible) {
+        sticker.classList.remove('hidden');
+        sticker.innerHTML = slot1.src ? '<img src="' + esc(slot1.src) + '" alt="미니 커플 사진" />' : '<span class="placeholder">♥</span>';
+      } else {
+        sticker.classList.add('hidden');
+        sticker.innerHTML = '';
+      }
+    }
+    var nick = state.settings.myNickname || '초르';
+    var nb = byId('profile-nick-badge');
+    if (nb) nb.textContent = '♥ ' + nick;
+    var mc = byId('profile-mini-count');
+    if (mc) mc.textContent = isMiniPhotosVisible()
+      ? ('미니 커플 사진 ' + countMiniPhotos() + '/3장')
+      : ('미니 사진 숨김 중 · ' + countMiniPhotos() + '/3장');
+    var pb = byId('nickname-preview-badge');
+    if (pb) pb.textContent = '♥ ' + nick;
+  }
+  function renderMiniPhotosSettings() {
+    var master = isMiniPhotosVisible();
+    var fallback = useMiniPhotoGalleryFallback();
+    var visToggle = byId('mini-visible-toggle');
+    if (visToggle) visToggle.checked = master;
+    var galToggle = byId('mini-gallery-toggle');
+    if (galToggle) galToggle.checked = fallback;
+    var visHint = byId('mini-visible-hint');
+    if (visHint) visHint.textContent = master
+      ? '켜짐 · 달력 헤더 · 디데이 줄 · 메모장 · 설정 프로필에 보여요'
+      : '꺼짐 · 앱 곳곳의 미니 사진이 모두 숨겨져요';
+    var galHint = byId('mini-gallery-hint');
+    if (galHint) galHint.textContent = fallback
+      ? '켜짐 · 아직 고르지 않은 자리에 최근 공유 사진이 대신 보여요 (사진도 없으면 하트)'
+      : '꺼짐 · 비어 있는 자리는 앱에 표시하지 않아요 (설정 화면에서만 하트로 보여요)';
+
+    var wrap = byId('mini-photo-slots');
+    if (wrap) {
+      var html = '';
+      for (var slot = 1; slot <= MINI_PHOTO_KEYS.length; slot++) {
+        var custom = loadMiniPhoto(slot);
+        var previewSrc = miniPhotoPreviewSrc(slot);
+        var statusText;
+        var statusCls = '';
+        if (custom) {
+          statusText = master ? '설정됨 ✓' : '설정됨 ✓ · 지금은 숨김';
+          statusCls = ' custom';
+        } else if (!fallback) {
+          statusText = '비어 있음 · 앱에 표시 안 함';
+          statusCls = ' hidden-state';
+        } else if (previewSrc) {
+          statusText = '최근 공유 사진으로 대신 보여주는 중';
+        } else {
+          statusText = '아직 없음 · 귀여운 하트로 보여줘요';
+        }
+        html += '<div class="mini-slot">' +
+          '<span class="mini-slot-thumb">' + (previewSrc ? '<img src="' + esc(previewSrc) + '" alt="' + slot + '번 미니 커플 사진" />' : '♥') + '</span>' +
+          '<span class="mini-slot-info">' +
+            '<span class="mini-slot-title">' + slot + '번 미니 사진</span>' +
+            '<span class="mini-slot-status' + statusCls + '">' + statusText + '</span>' +
+          '</span>' +
+          '<span class="mini-slot-actions">' +
+            '<button type="button" class="btn outline pill" data-mini-pick="' + slot + '">' + (custom ? '사진 바꾸기' : '사진 선택') + '</button>' +
+            (custom ? '<button type="button" class="mini-slot-del" data-mini-delete="' + slot + '">빼기(삭제)</button>' : '') +
+          '</span>' +
+        '</div>';
+      }
+      wrap.innerHTML = html;
+    }
+    var show = byId('mini-preview-showcase');
+    if (show) {
+      var s1 = miniPhotoSlot(1);
+      var s2 = miniPhotoSlot(2);
+      var s3 = miniPhotoSlot(3);
+      var out = '';
+      if (!master) {
+        out += '<div class="mini-preview-item">지금은 ‘앱 안에 미니 사진 표시하기’가 꺼져 있어서 앱 어디에도 보이지 않아요 ♡</div>';
+      }
+      var coupleVis = (s1.visible ? 1 : 0) + (s2.visible ? 1 : 0);
+      var coupleHtml;
+      if (coupleVis === 0) coupleHtml = '';
+      else if (coupleVis === 1) {
+        var only = s1.visible ? s1 : s2;
+        coupleHtml = '<span class="mini-couple-badge single"><span class="mini-avatar av1">' + miniAvatarInner(only.src) + '</span></span>';
+      } else {
+        coupleHtml = '<span class="mini-couple-badge">' +
+          '<span class="mini-avatar av1">' + miniAvatarInner(s1.src) + '</span>' +
+          '<span class="mini-avatar-heart">♥</span>' +
+          '<span class="mini-avatar av2">' + miniAvatarInner(s2.src) + '</span></span>';
+      }
+      out += '<div class="mini-preview-item">' + coupleHtml + '<span>' + (coupleVis ? '달력 헤더 · 설정 프로필 카드 (겹친 동그라미 두 장)' : '달력 헤더 · 설정 프로필 카드 (지금은 숨김)') + '</span></div>';
+      out += '<div class="mini-preview-item">' +
+        (s3.visible ? '<span class="mini-preview-circle">' + miniAvatarInner(s3.src) + '</span>' : '') +
+        '<span>' + (s3.visible ? '디데이 줄 옆 미니 배지' : '디데이 줄 옆 미니 배지 (지금은 숨김)') + '</span></div>';
+      out += '<div class="mini-preview-item">' +
+        (s1.visible ? '<span class="mini-polaroid-sticker">' + (s1.src ? '<img src="' + esc(s1.src) + '" alt="미니 커플 사진" />' : '<span class="placeholder">♥</span>') + '</span>' : '') +
+        '<span>' + (s1.visible ? '메모장 헤더의 살짝 기울어진 폴라로이드 스티커' : '메모장 헤더 폴라로이드 스티커 (지금은 숨김)') + '</span></div>';
+      show.innerHTML = out;
+    }
+  }
+  function handleMiniPhotoFile(slot, file) {
+    if (!file) return;
+    function applyMiniData(dataUrl) {
+      if (saveMiniPhoto(slot, dataUrl)) {
+        renderMiniPhotosSettings();
+        renderMiniChrome();
+        renderSettingsMenu();
+        renderDdayStrip();
+        showToast(slot + '번 미니 커플 사진을 저장했어요 ♥ (이 기기에만 보관)');
+        return true;
+      }
+      return false;
+    }
+    compressDataUrl(file, 420, 0.82).then(function (dataUrl) {
+      if (applyMiniData(dataUrl)) return;
+      compressDataUrl(file, 320, 0.62).then(function (again) {
+        if (!applyMiniData(again)) showToast('저장 공간이 부족해서 사진을 넣지 못했어요 ㅠㅠ');
+      }).catch(function () { showToast('사진을 불러오지 못했어요 ㅠㅠ'); });
+    }).catch(function (err) {
+      showToast(err && err.message ? err.message : '사진을 불러오지 못했어요 ㅠㅠ');
+    });
   }
 
   /* ---------------- settings / data persistence ---------------- */
@@ -1066,6 +1294,8 @@
       }
     }
     if (nb) nb.textContent = '♥ ' + (state.settings.myNickname || '초르');
+    // v1.4.0: 설정 메뉴의 Supabase 상태 요약도 바로 갱신
+    renderSettingsMenu();
   }
 
   function updateSyncUI() {
@@ -1115,7 +1345,13 @@
         esc(rec.emoji || '♥') + ' ' + esc(rec.label) + ' <b>' + esc(ddayBadge(rec)) + '</b></button>';
     }).join('');
     var addChip = '<button type="button" class="dday-chip dday-add" id="dday-add-chip">＋ 디데이</button>';
-    var html = '<div class="dday-row">' + ddayChips + addChip + '</div>';
+    // v1.4.0: 디데이 줄 옆 미니 커플 사진 배지 ♥ (사용자가 숨김으로 바꿨거나 자리가 비면 안 보여요)
+    var ddayMiniSlot = miniPhotoSlot(3);
+    var miniPhotoBtn = ddayMiniSlot.visible
+      ? ('<button type="button" class="dday-mini-photo" id="dday-mini-photo" aria-label="미니 커플 사진 설정">' +
+          (ddayMiniSlot.src ? '<img src="' + esc(ddayMiniSlot.src) + '" alt="미니 커플 사진" />' : '♥') + '</button>')
+      : '';
+    var html = '<div class="dday-row">' + miniPhotoBtn + ddayChips + addChip + '</div>';
 
     var upcoming = state.data.events.filter(function (e) { return !e.deleted && e.date >= today; })
       .sort(function (a, b) {
@@ -1325,6 +1561,88 @@
     feed.innerHTML = html;
   }
 
+  /* ---------------- v1.4.0: settings menu → sub-pages ---------------- */
+  function renderSettingsMenu() {
+    var s = state.settings;
+    function setSummary(id, text, cls) {
+      var el = byId(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'menu-summary' + (cls ? ' ' + cls : '');
+    }
+    setSummary('sum-nickname', s.myNickname || '초르', '');
+    var supText;
+    var supCls = '';
+    if (!isConfigured()) {
+      supText = '로컬 모드';
+    } else if (state.realtimeStatus === 'connected') {
+      supText = '실시간 연결됨 ●';
+      supCls = 'status-connected';
+    } else if (state.realtimeStatus === 'connecting') {
+      supText = '연결 중... ●';
+      supCls = 'status-connecting';
+    } else {
+      supText = '연결 끊김 ● · 다시 연결 중';
+      supCls = 'status-disconnected';
+    }
+    setSummary('sum-supabase', supText, supCls);
+    setSummary('sum-dday', listDdays().length + '개 등록됨', '');
+    setSummary('sum-home', '아이폰 PWA · Scriptable', '');
+    setSummary('sum-splash', loadSplashPhoto() ? '설정됨' : '기본 하트', '');
+    setSummary('sum-background', loadBgPhoto() ? '설정됨' : '기본 크림', '');
+    setSummary('sum-miniphoto', isMiniPhotosVisible() ? (countMiniPhotos() + '/3장') : ('숨김 · ' + countMiniPhotos() + '/3장'), '');
+    setSummary('sum-about', 'v' + APP_VERSION, '');
+    renderMiniChrome();
+  }
+
+  function renderSettingsDdayPage() {
+    var list = byId('settings-dday-list');
+    if (!list) return;
+    var ddays = listDdays();
+    if (!ddays.length) {
+      list.innerHTML = '<div class="settings-dday-empty">아직 등록된 디데이가 없어요 ♡<br />‘＋ 디데이 추가’로 첫 디데이를 넣어 보세요</div>';
+      return;
+    }
+    list.innerHTML = ddays.map(function (rec) {
+      return '<div class="settings-dday-item">' +
+        '<span class="dd-emoji">' + esc(rec.emoji || '♥') + '</span>' +
+        '<span class="dd-text"><span class="dd-label">' + esc(rec.label) + '</span><span class="dd-date">' + esc(rec.date) + '</span></span>' +
+        '<span class="dd-badge">' + esc(ddayBadge(rec)) + '</span>' +
+        '<button type="button" class="dd-mini-btn" data-settings-dday-edit="' + esc(rec.id) + '">수정</button>' +
+        '<button type="button" class="dd-mini-btn danger" data-settings-dday-delete="' + esc(rec.id) + '">삭제</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function switchSettingsPage(page, opts) {
+    var target = SETTINGS_PAGES.indexOf(page) !== -1 ? page : 'main';
+    state.settingsPage = target;
+    var mainPage = byId('settings-main');
+    if (mainPage) mainPage.classList.toggle('hidden', target !== 'main');
+    var views = document.querySelectorAll('[data-settings-view]');
+    Array.prototype.forEach.call(views, function (el) {
+      el.classList.toggle('hidden', el.getAttribute('data-settings-view') !== target);
+    });
+    if (target === 'main') {
+      renderSettingsMenu();
+    } else if (target === 'dday') {
+      renderSettingsDdayPage();
+    } else if (target === 'miniphoto') {
+      renderMiniPhotosSettings();
+    } else if (target === 'supabase' || target === 'nickname') {
+      renderSettingsMenu();
+    }
+    if (!(opts && opts.keepScroll)) {
+      var main = byId('main');
+      if (main) main.scrollTop = 0;
+    }
+  }
+
+  function openSettingsPage(page) {
+    state.settingsPage = SETTINGS_PAGES.indexOf(page) !== -1 ? page : 'main';
+    switchTab('settings', { keepSettingsPage: true });
+  }
+
   function renderSettings(fillInputs) {
     var s = state.settings;
     var inpUrl = byId('inp-url');
@@ -1346,28 +1664,21 @@
     renderSplashSettings();
     renderBgSettings();
     applySupabaseCollapseUI();
+    renderSettingsMenu();
+    if (state.settingsPage === 'dday') renderSettingsDdayPage();
+    if (state.settingsPage === 'miniphoto') renderMiniPhotosSettings();
     updateRealtimeUI();
     updateSyncUI();
   }
 
   function applySupabaseCollapseUI() {
-    var expanded = state.supabaseExpanded !== false;
+    // v1.4.0: Supabase 상세는 전용 하위 페이지에서 항상 펼쳐 보여줘요 (접기 기능 없음)
     var body = byId('supabase-body');
-    var toggle = byId('supabase-toggle');
     var hint = byId('supabase-hint');
     var sub = byId('supabase-sub');
-    var statusRow = byId('supabase-status-row');
-    if (body) body.classList.toggle('hidden', !expanded);
-    if (toggle) {
-      toggle.textContent = expanded ? '▲' : '▼';
-      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    }
-    if (hint) hint.textContent = expanded ? '' : (supabaseConfigured() ? '탭해서 펼치기' : '탭해서 설정하기');
-    if (sub) sub.style.display = expanded ? '' : 'none';
-    if (statusRow) statusRow.onclick = function () {
-      state.supabaseExpanded = !state.supabaseExpanded;
-      applySupabaseCollapseUI();
-    };
+    if (body) body.classList.remove('hidden');
+    if (hint) hint.textContent = '';
+    if (sub) sub.style.display = '';
   }
 
   /* ---------------- Opening splash (device-private photo in localStorage) ---------------- */
@@ -1437,8 +1748,10 @@
     }, 1850);
   }
 
-  function compressSplashPhoto(file, quality) {
+  // v1.4.0: generic compressor (data URL) — splash photo uses 1080px, mini couple photos use 420px
+  function compressDataUrl(file, maxDim, quality) {
     var q = quality || 0.82;
+    var maxW = maxDim || 1080;
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onerror = function () { reject(new Error('파일을 읽지 못했어요 ㅠㅠ')); };
@@ -1447,10 +1760,9 @@
         img.onerror = function () { reject(new Error('이미지를 불러오지 못했어요 ㅠㅠ')); };
         img.onload = function () {
           try {
-            var maxDim = 1080;
             var w = img.naturalWidth || img.width;
             var h = img.naturalHeight || img.height;
-            var scale = Math.min(1, maxDim / Math.max(w, h));
+            var scale = Math.min(1, maxW / Math.max(w, h));
             w = Math.max(1, Math.round(w * scale));
             h = Math.max(1, Math.round(h * scale));
             var canvas = document.createElement('canvas');
@@ -1469,6 +1781,10 @@
       };
       reader.readAsDataURL(file);
     });
+  }
+
+  function compressSplashPhoto(file, quality) {
+    return compressDataUrl(file, 1080, quality);
   }
 
   function handleSplashFile(file) {
@@ -2143,7 +2459,7 @@
     updateSyncUI();
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, opts) {
     state.tab = tab;
     var screens = document.querySelectorAll('.screen');
     Array.prototype.forEach.call(screens, function (s) {
@@ -2153,7 +2469,12 @@
     Array.prototype.forEach.call(navItems, function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === tab);
     });
-    if (tab === 'settings') renderSettings(true);
+    if (tab === 'settings') {
+      // v1.4.0: 설정 탭을 누르면 메인 메뉴부터 (미니 사진 탭으로 들어올 때는 keepSettingsPage)
+      if (!(opts && opts.keepSettingsPage)) state.settingsPage = 'main';
+      renderSettings(true);
+      switchSettingsPage(state.settingsPage || 'main', { keepScroll: true });
+    }
     var main = byId('main');
     if (main) main.scrollTop = 0;
   }
@@ -2186,6 +2507,11 @@
     });
 
     byId('dday-strip').addEventListener('click', function (e) {
+      // v1.4.0: 디데이 줄의 미니 커플 사진 배지 → 설정 → 미니 커플 사진
+      if (e.target.closest('#dday-mini-photo')) {
+        openSettingsPage('miniphoto');
+        return;
+      }
       var addChip = e.target.closest('#dday-add-chip');
       if (addChip) {
         openDdayModal(null);
@@ -2216,14 +2542,6 @@
           state.todayBannerDismissed = true;
           renderTodayBanner();
         }
-      });
-    }
-
-    var supabaseToggle = byId('supabase-toggle');
-    if (supabaseToggle) {
-      supabaseToggle.addEventListener('click', function () {
-        state.supabaseExpanded = !state.supabaseExpanded;
-        applySupabaseCollapseUI();
       });
     }
 
@@ -2394,6 +2712,122 @@
       showToast('닉네임을 ♥ ' + name + '(으)로 바꿨어요');
     });
 
+    // ---- v1.4.0: 설정 메뉴 목록 ↔ 하위 페이지 ----
+    var settingsMenu = byId('settings-menu');
+    if (settingsMenu) {
+      settingsMenu.addEventListener('click', function (e) {
+        var row = e.target.closest('[data-settings-page]');
+        if (!row) return;
+        switchSettingsPage(row.getAttribute('data-settings-page'));
+      });
+    }
+    var settingsBackBtns = document.querySelectorAll('[data-settings-back]');
+    Array.prototype.forEach.call(settingsBackBtns, function (btn) {
+      btn.addEventListener('click', function () { switchSettingsPage('main'); });
+    });
+    var profileCard = byId('settings-profile-card');
+    if (profileCard) {
+      profileCard.addEventListener('click', function () { switchSettingsPage('miniphoto'); });
+    }
+    var headerMiniCouple = byId('header-mini-couple');
+    if (headerMiniCouple) {
+      headerMiniCouple.addEventListener('click', function () { openSettingsPage('miniphoto'); });
+    }
+    var memoMiniSticker = byId('memo-mini-sticker');
+    if (memoMiniSticker) {
+      memoMiniSticker.addEventListener('click', function () { openSettingsPage('miniphoto'); });
+    }
+
+    var settingsDdayAdd = byId('settings-dday-add');
+    if (settingsDdayAdd) {
+      settingsDdayAdd.addEventListener('click', function () { openDdayModal(null); });
+    }
+    var settingsDdayList = byId('settings-dday-list');
+    if (settingsDdayList) {
+      settingsDdayList.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-settings-dday-delete]');
+        if (del) {
+          var delId = del.getAttribute('data-settings-dday-delete');
+          var delRec = listDdays().filter(function (r) { return r.id === delId; })[0];
+          if (!delRec) return;
+          openConfirm({
+            title: '디데이를 지울까요?',
+            message: '‘' + delRec.label + '’ 디데이가 삭제되고, 두 분의 휴대폰에서도 곧 사라져요.',
+            confirmLabel: '삭제',
+            onConfirm: function () {
+              deleteMemo(delId);
+              showToast('디데이를 삭제했어요');
+            }
+          });
+          return;
+        }
+        var editBtn = e.target.closest('[data-settings-dday-edit]');
+        if (editBtn) {
+          var editId = editBtn.getAttribute('data-settings-dday-edit');
+          var editRec = listDdays().filter(function (r) { return r.id === editId; })[0];
+          if (editRec) openDdayModal(editRec);
+        }
+      });
+    }
+
+    var miniSlots = byId('mini-photo-slots');
+    if (miniSlots) {
+      miniSlots.addEventListener('click', function (e) {
+        var pick = e.target.closest('[data-mini-pick]');
+        if (pick) {
+          state.miniPhotoTargetSlot = parseInt(pick.getAttribute('data-mini-pick'), 10) || 1;
+          var inp = byId('mini-photo-input');
+          if (inp) { inp.value = ''; inp.click(); }
+          return;
+        }
+        var del = e.target.closest('[data-mini-delete]');
+        if (del) {
+          var slot = parseInt(del.getAttribute('data-mini-delete'), 10) || 1;
+          removeMiniPhoto(slot);
+          renderMiniPhotosSettings();
+          renderMiniChrome();
+          renderSettingsMenu();
+          renderDdayStrip();
+          showToast(slot + '번 미니 커플 사진을 삭제했어요');
+        }
+      });
+    }
+    var miniPhotoInput = byId('mini-photo-input');
+    if (miniPhotoInput) {
+      miniPhotoInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        var slot = state.miniPhotoTargetSlot || 1;
+        if (file) handleMiniPhotoFile(slot, file);
+        e.target.value = '';
+      });
+    }
+
+    // v1.4.0 steering: master visibility & gallery-fallback switches
+    var miniVisibleToggle = byId('mini-visible-toggle');
+    if (miniVisibleToggle) {
+      miniVisibleToggle.addEventListener('change', function (e) {
+        var on = !!e.target.checked;
+        setMiniPhotosVisible(on);
+        renderMiniPhotosSettings();
+        renderMiniChrome();
+        renderSettingsMenu();
+        renderDdayStrip();
+        showToast(on ? '앱 안에 미니 사진을 표시할게요 ♥' : '앱 안의 미니 사진을 모두 숨겼어요');
+      });
+    }
+    var miniGalleryToggle = byId('mini-gallery-toggle');
+    if (miniGalleryToggle) {
+      miniGalleryToggle.addEventListener('change', function (e) {
+        var on = !!e.target.checked;
+        setUseMiniPhotoGalleryFallback(on);
+        renderMiniPhotosSettings();
+        renderMiniChrome();
+        renderSettingsMenu();
+        renderDdayStrip();
+        showToast(on ? '빈 자리를 최근 사진기록으로 채울게요 ♥' : '빈 자리는 앱에 표시하지 않을게요');
+      });
+    }
+
     byId('save-settings-btn').addEventListener('click', function () {
       saveSettingsFromInputs(true);
     });
@@ -2460,12 +2894,13 @@
   }
 
   function init() {
-    // v1.3.0: Supabase 카드 — 이미 연결돼 있으면 접힌 상태로 시작해요
-    state.supabaseExpanded = !supabaseConfigured();
+    // v1.4.0: Supabase 상세는 전용 하위 페이지에서 항상 펼쳐서 보여줘요
+    state.supabaseExpanded = true;
     wireEvents();
     applyBgPhotoToBody();
     renderSettings(true);
     renderAll();
+    switchSettingsPage('main', { keepScroll: true });
     playSplash(false);
     registerServiceWorker();
     if (isConfigured()) {
